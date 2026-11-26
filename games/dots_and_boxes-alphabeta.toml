@@ -1,0 +1,10 @@
+game = "dots_and_boxes"
+episodes = 5
+
+[game_args]
+num_rows = 3
+num_cols = 3
+
+[agents]
+0 = { key = "alpha-beta", depth_limit = 3, utility = "heuristic" }
+1 = { key = "minimax", depth_limit = 3, utility = "heuristic" }

@@ -1,0 +1,6 @@
+game = "connect_four"
+episodes = 5
+
+[agents]
+0 = { key = "alpha-beta", depth_limit = 4 }
+1 = { key = "minimax", depth_limit = 3 }

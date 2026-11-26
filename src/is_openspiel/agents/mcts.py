@@ -1,0 +1,140 @@
+"""Monte Carlo Tree Search agents — student placeholders."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from is_openspiel.agents import agent_registry
+from is_openspiel.base.mcts import MctsAgentBase
+
+
+if TYPE_CHECKING:
+    from is_openspiel.base.mcts import MctsNode
+    from is_openspiel.base.node import StateNode
+
+
+@agent_registry.register("mcts")
+class MctsAgent(MctsAgentBase):
+    """Monte Carlo Tree Search Agent.
+
+    MCTS builds a partial game tree incrementally by repeating four
+    phases for `num_simulations` iterations:
+
+    1. **Selection** — walk the tree from the root, choosing children
+        by the UCT criterion until the walk cannot descend further.
+    2. **Expansion** — add one new child to the selected node by trying
+        an untried action.
+    3. **Simulation (rollout)** — play out the game from the new child
+        to a terminal state using a `rollout_policy` (random by default).
+    4. **Backpropagation** — update `visit_count` and `total_returns`
+        for every node on the path from the new child back to the root.
+
+    A **Transposition Table** maps game states to `MctsNode` objects
+    so that the same state reached via different action sequences
+    shares statistics.  Always create nodes via `get_or_create_node`
+    rather than constructing `MctsNode` directly.
+
+    `_selection_path` holds the nodes visited by the current simulation:
+    selection and expansion extend it, backpropagation consumes it.
+    Because of the table, `get_or_create_node` may return a node reached
+    through a different path — possibly one already on the current path.
+
+    Useful helpers already provided by `MctsAgentBase`:
+
+    - `rollout_policy` — returns a random legal action; override
+        for a smarter rollout.
+    - `get_or_create_node` — transposition-table lookup / insert.
+    - `MctsNode.pop_untried_action` — take an action not yet expanded.
+    """
+
+    def get_action(self, state: StateNode) -> int:
+        """Run `num_simulations` MCTS iterations and return the best action.
+
+        Args:
+            state: The current game state (do NOT modify it).
+
+        Returns:
+            A legal action from `state.legal_actions()`.
+        """
+        raise NotImplementedError("Implement the MCTS get_action loop.")
+
+    def select(self, node: MctsNode) -> MctsNode:
+        """Walk down from `node` using `select_child`.
+
+        Args:
+            node: The node to start selection from.
+
+        Returns:
+            The node the walk stopped at — a leaf, or a fully-expanded
+            non-terminal node when descending further would revisit a
+            node already on the path.
+        """
+        raise NotImplementedError("Implement MCTS selection.")
+
+    def select_child(self, node: MctsNode) -> MctsNode:
+        """Return the child of `node` the walk should descend to.
+
+        Args:
+            node: The node whose children are the candidates.
+
+        Returns:
+            The chosen child.
+        """
+        raise NotImplementedError("Implement child selection.")
+
+    def expand(self, node: MctsNode) -> MctsNode:
+        """Add one new child to `node` by trying an untried action.
+
+        Args:
+            node: The node selected for expansion.
+
+        Returns:
+            The new child, or `node` itself when there is nothing to expand.
+        """
+        raise NotImplementedError("Implement MCTS expansion.")
+
+    def simulate(self, node: MctsNode) -> list[float]:
+        """Run a rollout from `node`, bounded by `rollout_depth`.
+
+        Args:
+            node: The node from which the rollout starts.
+
+        Returns:
+            A utility vector, one value per player.
+        """
+        raise NotImplementedError("Implement MCTS simulation (rollout).")
+
+    def backpropagate(self, returns: list[float]) -> None:
+        """Propagate `returns` through the current `_selection_path`.
+
+        Args:
+            returns: The per-player returns vector, as returned by
+                `simulate`.
+        """
+        raise NotImplementedError("Implement MCTS backpropagation.")
+
+    def ucb1_score(self, parent: MctsNode, child: MctsNode) -> float:
+        """Score `child` from `parent`'s perspective for use during selection.
+
+        The exploration term usually is of order one, so the exploitation
+        term must be comparable in size: map the child's value onto
+        `[0, 1]` with `normalize_utility`.
+
+        Args:
+            parent: The parent node in the selection path.
+            child: The child node to score after `parent`.
+
+        Returns:
+            The UCB1 score, `+inf` for an unvisited child.
+        """
+        raise NotImplementedError("Implement UCB1 score")
+
+
+@agent_registry.register("mcts-chance")
+class MctsChanceAgent(MctsAgent):
+    """MCTS for games that contain chance nodes.
+
+    `MctsAgent` treats every node as a decision node. Here a chance
+    node's successor must be drawn from `state.chance_outcomes()` instead
+    of chosen.
+    """

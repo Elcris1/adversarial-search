@@ -1,0 +1,10 @@
+game = "hex"
+episodes = 5
+
+[game_args]
+num_rows = 9
+num_cols = 9
+
+[agents]
+0 = { key = "minimax", depth_limit = 3, utility = "heuristic" }
+1 = { key = "alpha-beta", depth_limit = 4, utility = "heuristic" }

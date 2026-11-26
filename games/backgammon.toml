@@ -1,0 +1,6 @@
+game = "backgammon"
+episodes = 5
+
+[agents]
+0 = { key = "expectiminimax", depth_limit = 1 }
+1 = { key = "minimax", depth_limit = 1 }

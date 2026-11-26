@@ -1,0 +1,6 @@
+game = "tic_tac_toe"
+episodes = 10
+
+[agents]
+0 = { key = "minimax", depth_limit = 9 }
+1 = "random"

@@ -1,0 +1,21 @@
+[project]
+name = "is-openspiel"
+version = "0.1.0"
+description = "Intelligent Systems - Adversarial Search"
+readme = "README.md"
+authors = [
+    { name = "Eloi Delfi Cristofol Pardo", email = "eloicp10@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "numpy>=2.5.0",
+    "open-spiel>=2.0.2",
+    "textual>=8.2.7",
+]
+
+[project.scripts]
+is-openspiel = "is_openspiel.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.0,<0.14.0"]
+build-backend = "uv_build"

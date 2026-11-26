@@ -1,0 +1,12 @@
+game = "snake"
+episodes = 10
+
+[game_args]
+rows = 5
+columns = 5
+players = 2
+horizon = 100
+
+[agents]
+0 = { key = "minimax", depth_limit = 4 }
+1 = { key = "alpha-beta", depth_limit = 4 }

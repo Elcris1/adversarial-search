@@ -1,0 +1,6 @@
+game = "pig(winscore=20)"
+episodes = 20
+
+[agents]
+0 = { key = "mcts-chance", num_simulations = 400 }
+1 = "random"

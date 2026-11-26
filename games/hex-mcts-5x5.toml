@@ -1,0 +1,10 @@
+game = "hex"
+episodes = 10
+
+[game_args]
+num_rows = 5
+num_cols = 5
+
+[agents]
+0 = { key = "mcts", num_simulations = 200 }
+1 = "random"

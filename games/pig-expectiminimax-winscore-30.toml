@@ -1,0 +1,9 @@
+game = "pig"
+episodes = 5
+
+[game_args]
+winscore = 30
+
+[agents]
+0 = { key = "expectiminimax", depth_limit = 3, utility = "progress" }
+1 = { key = "random" }
