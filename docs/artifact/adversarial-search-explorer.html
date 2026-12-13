@@ -1,0 +1,3090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adversarial Search — Interactive Explorer</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg-elev: #121931;
+      --bg-card: #161f3d;
+      --bg-card-2: #1c274b;
+      --border: #2a3763;
+      --border-soft: #202b4f;
+      --text: #eaf0ff;
+      --text-muted: #9eb0d8;
+      --text-dim: #7386b5;
+      --max: #60a5fa;
+      --max-bg: rgba(96, 165, 250, 0.14);
+      --min: #fb7185;
+      --min-bg: rgba(251, 113, 133, 0.14);
+      --chance: #fbbf24;
+      --chance-bg: rgba(251, 191, 36, 0.14);
+      --accent: #34d399;
+      --accent-bg: rgba(52, 211, 153, 0.14);
+      --purple: #a78bfa;
+      --purple-bg: rgba(167, 139, 250, 0.14);
+      --pruned: #64748b;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.6;
+      scroll-behavior: smooth;
+    }
+
+    /* Layout */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--bg-elev);
+      border-right: 1px solid var(--border-soft);
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .brand {
+      padding: 4px 8px 12px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      letter-spacing: -0.01em;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand p {
+      margin: 4px 0 0;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+    }
+    .lang-switch {
+      display: inline-flex;
+      margin-top: 10px;
+      background: #0d1326;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .lang-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .lang-btn:hover { color: #fff; }
+    .lang-btn.active {
+      background: var(--max);
+      color: #0b1020;
+    }
+
+    .progress-wrap {
+      padding: 0 8px;
+    }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .progress-bar {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg-card-2);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 12%;
+      background: linear-gradient(90deg, var(--max), var(--accent));
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 10px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 0.86rem;
+      font-weight: 500;
+      transition: all 0.16s ease;
+    }
+    .nav-btn:hover {
+      background: var(--bg-card);
+      color: var(--text);
+    }
+    .nav-btn.active {
+      background: var(--max-bg);
+      border-color: rgba(96, 165, 250, 0.35);
+      color: #fff;
+    }
+    .nav-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: var(--bg-card-2);
+      color: var(--text-dim);
+      font-size: 0.74rem;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .nav-btn.active .nav-num {
+      background: var(--max);
+      color: #0b1020;
+    }
+    .nav-btn.visited .nav-num {
+      background: var(--accent-bg);
+      color: var(--accent);
+    }
+    .nav-btn.active.visited .nav-num {
+      background: var(--max);
+      color: #0b1020;
+    }
+
+    .legend-box {
+      margin-top: auto;
+      padding: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+    .legend-title {
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-size: 0.68rem;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 4px 0;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    /* Main Content */
+    .main {
+      padding: 32px clamp(20px, 4vw, 52px) 72px;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .module {
+      display: none;
+      animation: fadeIn 0.25s ease;
+    }
+    .module.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .module-header {
+      margin-bottom: 24px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--max);
+      background: var(--max-bg);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .module-header h2 {
+      margin: 0 0 8px;
+      font-size: clamp(1.6rem, 2.8vw, 2.2rem);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .module-header p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 1.02rem;
+      max-width: 780px;
+    }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 1.12rem;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card p {
+      margin: 0 0 12px;
+      color: var(--text-muted);
+      font-size: 0.94rem;
+    }
+    .card p:last-child { margin-bottom: 0; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .callout {
+      border-left: 3px solid var(--max);
+      background: rgba(96, 165, 250, 0.08);
+      padding: 12px 16px;
+      border-radius: 0 10px 10px 0;
+      margin: 14px 0;
+      font-size: 0.92rem;
+      color: var(--text);
+    }
+    .callout.warn {
+      border-left-color: var(--chance);
+      background: rgba(251, 191, 36, 0.09);
+    }
+    .callout.good {
+      border-left-color: var(--accent);
+      background: rgba(52, 211, 153, 0.09);
+    }
+    .callout.danger {
+      border-left-color: var(--min);
+      background: rgba(251, 113, 133, 0.09);
+    }
+
+    /* Controls & Buttons */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .btn {
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover:not(:disabled) {
+      border-color: var(--max);
+      background: #23315d;
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn.primary {
+      background: var(--max);
+      border-color: var(--max);
+      color: #0b1020;
+    }
+    .btn.primary:hover:not(:disabled) {
+      background: #93c5fd;
+    }
+    .btn.accent {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b1020;
+    }
+    .btn.active-pill {
+      background: var(--max-bg);
+      border-color: var(--max);
+      color: #fff;
+    }
+    .btn.sm {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .badge.max { background: var(--max-bg); color: var(--max); }
+    .badge.min { background: var(--min-bg); color: var(--min); }
+    .badge.chance { background: var(--chance-bg); color: var(--chance); }
+    .badge.accent { background: var(--accent-bg); color: var(--accent); }
+    .badge.purple { background: var(--purple-bg); color: var(--purple); }
+
+    /* Formulas & Code */
+    .formula-box {
+      background: #0d1326;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 14px 18px;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      overflow-x: auto;
+      color: #dbeafe;
+      margin: 12px 0;
+      white-space: pre-wrap;
+    }
+    .state-rows {
+      background: #0d1326;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      overflow: hidden;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+    }
+    .state-row {
+      display: grid;
+      grid-template-columns: 148px 1fr;
+      gap: 12px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-soft);
+      align-items: start;
+    }
+    .state-row:last-child { border-bottom: none; }
+    .state-key {
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+    .state-val {
+      color: #dbeafe;
+      word-break: break-word;
+    }
+    .board-pre {
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: #e2e8f0;
+    }
+    .piecewise-box {
+      background: #0d1326;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 12px 0;
+      font-family: var(--mono);
+      font-size: 0.84rem;
+    }
+    .piecewise-head {
+      padding: 10px 16px;
+      background: rgba(96, 165, 250, 0.08);
+      border-bottom: 1px solid var(--border-soft);
+      font-weight: 700;
+      color: #fff;
+    }
+    .piecewise-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      align-items: center;
+    }
+    .piecewise-row:last-child { border-bottom: none; }
+    .piecewise-expr { color: #dbeafe; }
+    .piecewise-cond {
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+    .code-panel {
+      background: #0d1326;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 12px 0;
+      font-family: var(--mono);
+      font-size: 0.79rem;
+      overflow-x: auto;
+    }
+    .code-line {
+      padding: 2px 14px;
+      color: #9eb0d8;
+      white-space: pre;
+      border-left: 3px solid transparent;
+    }
+    .code-line.hl {
+      background: rgba(96, 165, 250, 0.18);
+      color: #fff;
+      border-left-color: var(--max);
+      font-weight: 600;
+    }
+    .code-line.hl-prune {
+      background: rgba(251, 113, 133, 0.22);
+      color: #fecdd3;
+      border-left-color: var(--min);
+      font-weight: 700;
+    }
+
+    /* SVG Stage */
+    .viz-stage {
+      background: #0d1326;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 12px;
+      position: relative;
+      overflow-x: auto;
+    }
+    .viz-stage svg {
+      display: block;
+      margin: 0 auto;
+      max-width: 100%;
+      height: auto;
+      user-select: none;
+    }
+    .narration-bar {
+      margin-top: 12px;
+      padding: 12px 16px;
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.9rem;
+      color: #fff;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Split viz + code */
+    .viz-split {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar {
+        position: static;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border-soft);
+      }
+      .viz-split { grid-template-columns: 1fr; }
+    }
+
+    /* Tic-Tac-Toe */
+    .ttt-board {
+      display: grid;
+      grid-template-columns: repeat(3, 76px);
+      grid-template-rows: repeat(3, 76px);
+      gap: 8px;
+      margin: 8px auto;
+      width: fit-content;
+    }
+    .ttt-cell {
+      background: #0d1326;
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      font-size: 1.9rem;
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: all 0.15s;
+    }
+    .ttt-cell:hover:not(:disabled) {
+      border-color: var(--max);
+      background: #172247;
+    }
+    .ttt-cell.x { color: var(--max); }
+    .ttt-cell.o { color: var(--min); }
+    .ttt-cell.win { border-color: var(--accent); background: var(--accent-bg); }
+    .ttt-hint {
+      position: absolute;
+      bottom: 3px;
+      font-size: 0.65rem;
+      font-family: var(--mono);
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    /* 2x2 Matrix */
+    .matrix-grid {
+      display: grid;
+      grid-template-columns: 140px 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .matrix-head {
+      background: var(--bg-card-2);
+      border-radius: 8px;
+      padding: 10px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      text-align: center;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .matrix-cell {
+      background: #0d1326;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .matrix-cell:hover, .matrix-cell.selected {
+      border-color: var(--max);
+      background: rgba(96, 165, 250, 0.12);
+    }
+    .matrix-cell strong { display: block; margin-bottom: 4px; color: #fff; }
+    .matrix-cell span { font-size: 0.82rem; color: var(--text-muted); }
+
+    /* Sliders */
+    .slider-row {
+      display: grid;
+      grid-template-columns: 180px 1fr 64px;
+      align-items: center;
+      gap: 12px;
+      margin: 8px 0;
+      font-size: 0.88rem;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--max);
+      cursor: pointer;
+    }
+    .mono-val {
+      font-family: var(--mono);
+      text-align: right;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    th, td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border-soft);
+      text-align: left;
+    }
+    th {
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: #0d1326;
+    }
+    tr:hover td {
+      background: rgba(96, 165, 250, 0.06);
+    }
+
+    /* Quiz */
+    .quiz-q {
+      background: #0d1326;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+    }
+    .quiz-q h4 {
+      margin: 0 0 10px;
+      font-size: 0.96rem;
+      color: #fff;
+    }
+    .quiz-opts {
+      display: grid;
+      gap: 8px;
+    }
+    .quiz-opt {
+      text-align: left;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      font-size: 0.88rem;
+      transition: all 0.15s;
+    }
+    .quiz-opt:hover:not(:disabled) {
+      border-color: var(--max);
+    }
+    .quiz-opt.correct {
+      border-color: var(--accent);
+      background: var(--accent-bg);
+      color: #d1fae5;
+    }
+    .quiz-opt.wrong {
+      border-color: var(--min);
+      background: var(--min-bg);
+      color: #ffe4e6;
+    }
+    .quiz-feedback {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      display: none;
+    }
+    .quiz-feedback.show { display: block; }
+
+    /* Footer nav */
+    .module-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    /* Stat pills */
+    .stat-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+    .stat-box {
+      background: #0d1326;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 10px 14px;
+      min-width: 130px;
+    }
+    .stat-box .lbl {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+    }
+    .stat-box .val {
+      font-size: 1.25rem;
+      font-weight: 800;
+      font-family: var(--mono);
+      color: #fff;
+      margin-top: 2px;
+    }
+
+    /* Editable leaf hint */
+    .leaf-clickable { cursor: pointer; }
+    .leaf-clickable:hover rect { stroke: #fff; stroke-width: 2.2; }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand">
+      <h1 data-i18n="brand.title">♟️ Adversarial Search</h1>
+      <p data-i18n="brand.sub">Interactive Guide · Based on <code>adversarial.pdf</code></p>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button class="lang-btn active" id="lang-en" onclick="setLang('en')">EN</button>
+        <button class="lang-btn" id="lang-es" onclick="setLang('es')">ES</button>
+      </div>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-label">
+        <span data-i18n="progress.label">Course Progress</span>
+        <span id="progress-text">1 / 8</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </div>
+
+    <nav class="nav-list" id="nav-list">
+      <button class="nav-btn active visited" data-mod="mod-0">
+        <span class="nav-num">0</span> <span data-i18n="nav.0">Roots &amp; Formalism</span>
+      </button>
+      <button class="nav-btn" data-mod="mod-1">
+        <span class="nav-num">1</span> <span data-i18n="nav.1">Minimax Algorithm</span>
+      </button>
+      <button class="nav-btn" data-mod="mod-2">
+        <span class="nav-num">2</span> <span data-i18n="nav.2">Multiplayer: Max-n</span>
+      </button>
+      <button class="nav-btn" data-mod="mod-3">
+        <span class="nav-num">3</span> <span data-i18n="nav.3">Alpha-Beta Pruning</span>
+      </button>
+      <button class="nav-btn" data-mod="mod-4">
+        <span class="nav-num">4</span> <span data-i18n="nav.4">Real-Time &amp; H-Minimax</span>
+      </button>
+      <button class="nav-btn" data-mod="mod-5">
+        <span class="nav-num">5</span> <span data-i18n="nav.5">Expectiminimax</span>
+      </button>
+      <button class="nav-btn" data-mod="mod-6">
+        <span class="nav-num">6</span> <span data-i18n="nav.6">Monte Carlo Tree Search</span>
+      </button>
+      <button class="nav-btn" data-mod="mod-7">
+        <span class="nav-num">7</span> <span data-i18n="nav.7">Comparison &amp; Quiz</span>
+      </button>
+    </nav>
+
+    <div class="legend-box">
+      <div class="legend-title" data-i18n="legend.title">Tree Node Legend</div>
+      <div class="legend-item"><span class="dot" style="background:var(--max)"></span> <span data-i18n="legend.max"><strong>▲ MAX</strong> — Maximizes our score</span></div>
+      <div class="legend-item"><span class="dot" style="background:var(--min)"></span> <span data-i18n="legend.min"><strong>▼ MIN</strong> — Minimizes our score</span></div>
+      <div class="legend-item"><span class="dot" style="background:var(--chance)"></span> <span data-i18n="legend.chance"><strong>● CHANCE</strong> — Random event</span></div>
+      <div class="legend-item"><span class="dot" style="background:var(--accent)"></span> <span data-i18n="legend.active"><strong>Active / Optimal</strong> path</span></div>
+      <div class="legend-item"><span class="dot" style="background:var(--pruned)"></span> <span data-i18n="legend.pruned"><strong>Pruned</strong> — Skipped safely</span></div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <!-- ==================== MODULE 0: ROOTS & FORMALISM ==================== -->
+    <section class="module active" id="mod-0">
+      <div class="module-header">
+        <span class="eyebrow" data-i18n="m0.eyebrow">Module 0 · Foundations</span>
+        <h2 data-i18n="m0.title">From Simple Search to Adversarial Search</h2>
+        <p data-i18n="m0.lead">Before diving into algorithms, let's understand <em>why</em> games need a completely different kind of search than finding a path on a map.</p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m0.c1.h">1. Single-Agent vs. Multi-Agent Worlds</h3>
+        <div class="grid-2">
+          <div style="background:#0d1326;border:1px solid var(--border-soft);border-radius:10px;padding:16px;">
+            <span class="badge accent" data-i18n="m0.c1.sa">Simple Search (Single-Agent)</span>
+            <ul style="color:var(--text-muted);font-size:0.9rem;padding-left:18px;margin:10px 0 0;" data-i18n="m0.c1.sa.list">
+              <li>Only <strong>one agent</strong> acts in the world.</li>
+              <li>Environment is static or predictable (not malicious).</li>
+              <li>Focus: find the <strong>shortest or lowest-cost path</strong> to a goal.</li>
+              <li><strong>Goal:</strong> Output a complete <em>solution path</em> (e.g., A*, BFS, Dijkstra).</li>
+            </ul>
+          </div>
+          <div style="background:#0d1326;border:1px solid rgba(251,113,133,0.35);border-radius:10px;padding:16px;">
+            <span class="badge min" data-i18n="m0.c1.ma">Adversarial Search (Multi-Agent)</span>
+            <ul style="color:var(--text-muted);font-size:0.9rem;padding-left:18px;margin:10px 0 0;" data-i18n="m0.c1.ma.list">
+              <li><strong>Two or more agents</strong> are actively competing.</li>
+              <li>Your opponent actively tries to <strong>minimize your utility</strong>.</li>
+              <li>You cannot just pick a fixed path—you must plan for every possible reply!</li>
+              <li><strong>Goal:</strong> Find the <strong>optimal next move</strong> (a strategy/contingency plan).</li>
+            </ul>
+          </div>
+        </div>
+        <div class="callout" data-i18n="m0.c1.note">
+          <strong>Why games are hard:</strong> In Chess, there are on average ~35 legal moves per turn, and games last ~50 moves per player (100 plies). That produces a search tree of roughly <strong>35<sup>100</sup></strong> nodes—more than the number of atoms in the observable universe!
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m0.c2.h">2. Taxonomy of Games (Click any quadrant)</h3>
+        <p data-i18n="m0.c2.p">Different games require different algorithms depending on whether there is <strong>randomness</strong> and whether players can see the <strong>entire board</strong>.</p>
+        <div class="matrix-grid">
+          <div></div>
+          <div class="matrix-head" data-i18n="m0.mx.det">Deterministic (No Luck)</div>
+          <div class="matrix-head" data-i18n="m0.mx.ch">Chance (Random Events)</div>
+          <div class="matrix-head" data-i18n="m0.mx.perf">Perfect Information<br><span style="font-weight:400;font-size:0.74rem;color:var(--text-dim)">(See everything)</span></div>
+          <div class="matrix-cell selected" onclick="selectMatrix(0, this)" data-i18n="m0.mx.c0">
+            <strong>Chess, Checkers, Go, Tic-Tac-Toe</strong>
+            <span>No hidden state, no dice.</span>
+          </div>
+          <div class="matrix-cell" onclick="selectMatrix(1, this)" data-i18n="m0.mx.c1">
+            <strong>Backgammon, Monopoly</strong>
+            <span>Board is visible, but dice add chance.</span>
+          </div>
+          <div class="matrix-head" data-i18n="m0.mx.imperf">Imperfect Information<br><span style="font-weight:400;font-size:0.74rem;color:var(--text-dim)">(Hidden state)</span></div>
+          <div class="matrix-cell" onclick="selectMatrix(2, this)" data-i18n="m0.mx.c2">
+            <strong>Battleships</strong>
+            <span>No dice, but opponent's ships are hidden.</span>
+          </div>
+          <div class="matrix-cell" onclick="selectMatrix(3, this)" data-i18n="m0.mx.c3">
+            <strong>Poker, Bridge</strong>
+            <span>Both shuffled cards (chance) and hidden hands.</span>
+          </div>
+        </div>
+        <div id="matrix-info" class="callout good" style="margin-top:14px;">
+          <strong>Hello World of Games (Deterministic + Perfect Information + 2-Player + Zero-Sum):</strong> One player's gain is the other's exact loss (gains + losses = 0). Solved by <strong>Minimax</strong>, <strong>Alpha-Beta</strong>, <strong>H-Minimax</strong>, and <strong>MCTS</strong>.
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m0.c3.h">3. Formalizing a Game — Live Tic-Tac-Toe Inspector</h3>
+        <p data-i18n="m0.c3.p">Every game in adversarial search is defined by <strong>6 formal components</strong>. Click squares on the board below to play as <strong style="color:var(--max)">X (Player 0)</strong> and watch the formal state update live!</p>
+        <div class="grid-2" style="align-items:start;">
+          <div>
+            <div class="controls" style="justify-content:center;">
+              <button class="btn sm" onclick="tttReset()" data-i18n="m0.ttt.reset">↺ Reset Board</button>
+              <button class="btn sm primary" id="ttt-ai-btn" onclick="tttPlayAI()" data-i18n="m0.ttt.ai">🤖 Let Minimax Play O</button>
+              <button class="btn sm" id="ttt-hints-btn" onclick="tttToggleHints()" data-i18n="m0.ttt.hints">👁 Show Minimax Values</button>
+            </div>
+            <div class="ttt-board" id="ttt-board"></div>
+            <p id="ttt-status" style="text-align:center;font-weight:600;color:#fff;margin-top:8px;">Turn: X (Player 0)</p>
+          </div>
+          <div class="state-rows" id="ttt-formal"></div>
+        </div>
+      </div>
+
+      <div class="module-footer">
+        <div></div>
+        <button class="btn primary" onclick="goMod('mod-1')" data-i18n="m0.next">Next: Minimax Algorithm →</button>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 1: MINIMAX ==================== -->
+    <section class="module" id="mod-1">
+      <div class="module-header">
+        <span class="eyebrow" data-i18n="m1.eyebrow">Module 1 · Core Algorithm</span>
+        <h2 data-i18n="m1.title">The Minimax Algorithm</h2>
+        <p data-i18n="m1.lead">Assume your opponent is a genius who always picks the move that hurts you the most. Work backwards from the end of the game to find your best move today.</p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m1.c1.h">How Minimax Works in 4 Lines</h3>
+        <div class="piecewise-box">
+          <div class="piecewise-head">MINIMAX(s) =</div>
+          <div class="piecewise-row">
+            <span class="piecewise-expr">utility(s, MAX)</span>
+            <span class="piecewise-cond" data-i18n="m1.pw.term"><span class="badge accent">Terminal</span> if is_terminal(s)</span>
+          </div>
+          <div class="piecewise-row">
+            <span class="piecewise-expr">max<sub>a ∈ actions(s)</sub> MINIMAX(result(s, a))</span>
+            <span class="piecewise-cond" data-i18n="m1.pw.max"><span class="badge max">MAX</span> if player(s) == MAX</span>
+          </div>
+          <div class="piecewise-row">
+            <span class="piecewise-expr">min<sub>a ∈ actions(s)</sub> MINIMAX(result(s, a))</span>
+            <span class="piecewise-cond" data-i18n="m1.pw.min"><span class="badge min">MIN</span> if player(s) == MIN</span>
+          </div>
+        </div>
+        <p data-i18n="m1.c1.p">Because building the whole tree with Breadth-First Search (BFS) would blow up memory, Minimax is implemented recursively using <strong>Depth-First Search (DFS)</strong>: time complexity <code>O(b^m)</code>, space complexity only <code>O(b·m)</code> (or <code>O(m)</code> if actions are generated one at a time).</p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m1.c2.h">Interactive Minimax Step-by-Step Visualizer</h3>
+        <p data-i18n="m1.c2.p">Watch DFS dive to the bottom leaves and back values up. <strong>Tip:</strong> Click any leaf number to edit it and see the whole tree update!</p>
+        <div class="controls">
+          <button class="btn sm active-pill" id="mm-preset-0" onclick="mmLoadPreset(0)" data-i18n="m1.p0">Slide 12 Example</button>
+          <button class="btn sm" id="mm-preset-1" onclick="mmLoadPreset(1)" data-i18n="m1.p1">Slide 13 Exercise</button>
+          <button class="btn sm" onclick="mmRandomize()" data-i18n="m1.rand">🎲 Random Leaves</button>
+          <button class="btn sm" id="mm-quiz-toggle" onclick="mmToggleQuiz()" data-i18n="m1.quiz">✏️ Practice Mode (Hide ?)</button>
+        </div>
+
+        <div id="mm-quiz-banner" class="callout warn" style="display:none;">
+          <span data-i18n="m1.qbanner"><strong>Practice Mode (Slide 13):</strong> Compute the MINIMAX values for <strong>B, C, D</strong> (MIN nodes) and <strong>A</strong> (MAX node), then check your answers!</span>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;">
+            <label>B: <input id="q-B" type="number" style="width:62px;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:#0d1326;color:#fff;"></label>
+            <label>C: <input id="q-C" type="number" style="width:62px;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:#0d1326;color:#fff;"></label>
+            <label>D: <input id="q-D" type="number" style="width:62px;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:#0d1326;color:#fff;"></label>
+            <label>A: <input id="q-A" type="number" style="width:62px;padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:#0d1326;color:#fff;"></label>
+            <button class="btn sm accent" onclick="mmCheckQuiz()" data-i18n="m1.qcheck">Check Answers</button>
+            <span id="mm-quiz-result" style="font-weight:700;"></span>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="btn primary sm" id="mm-play-btn" onclick="mmTogglePlay()">▶ Play</button>
+          <button class="btn sm" onclick="mmStep(-1)" data-i18n="ctrl.back">◀ Step Back</button>
+          <button class="btn sm" onclick="mmStep(1)" data-i18n="ctrl.fwd">Step Forward ▶</button>
+          <button class="btn sm" onclick="mmResetSteps()" data-i18n="ctrl.start">↺ Start</button>
+          <button class="btn sm" onclick="mmJumpEnd()" data-i18n="ctrl.end">⏭ End</button>
+          <span class="badge accent" id="mm-step-badge">Step 0 / 0</span>
+        </div>
+
+        <div class="viz-split">
+          <div>
+            <div class="viz-stage">
+              <svg id="mm-svg" viewBox="0 0 640 290" width="640" height="290"></svg>
+            </div>
+            <div class="narration-bar" id="mm-narration">Press <strong>Step Forward</strong> or <strong>Play</strong> to watch DFS Minimax evaluate the tree.</div>
+          </div>
+          <div class="code-panel" id="mm-code">
+            <div class="code-line" data-ln="0">function Minimax-Decision(state):</div>
+            <div class="code-line" data-ln="1">  return argmax_a Min-Value(result(state, a))</div>
+            <div class="code-line" data-ln="2"></div>
+            <div class="code-line" data-ln="3">function Max-Value(state):</div>
+            <div class="code-line" data-ln="4">  if is_terminal(state): return utility(state)</div>
+            <div class="code-line" data-ln="5">  v = -∞</div>
+            <div class="code-line" data-ln="6">  for each a in actions(state):</div>
+            <div class="code-line" data-ln="7">    v = max(v, Min-Value(result(state, a)))</div>
+            <div class="code-line" data-ln="8">  return v</div>
+            <div class="code-line" data-ln="9"></div>
+            <div class="code-line" data-ln="10">function Min-Value(state):</div>
+            <div class="code-line" data-ln="11">  if is_terminal(state): return utility(state)</div>
+            <div class="code-line" data-ln="12">  v = +∞</div>
+            <div class="code-line" data-ln="13">  for each a in actions(state):</div>
+            <div class="code-line" data-ln="14">    v = min(v, Max-Value(result(state, a)))</div>
+            <div class="code-line" data-ln="15">  return v</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m1.c3.h">Key Limitation: Suboptimal Opponents</h3>
+        <p data-i18n="m1.c3.p">Minimax is optimal <strong>only against an optimal opponent</strong>. Its value is a <strong>guaranteed floor, not a forecast</strong>.</p>
+        <div class="callout warn" data-i18n="m1.c3.ex">
+          <strong>Example:</strong> Suppose Branch 1 guarantees <code>+3</code> (leaves: <code>3, 3</code>), while Branch 2 has leaves <code>(2, 100)</code>. Minimax assumes the opponent will never make a mistake, so it picks Branch 1 (<code>3</code>) and refuses to gamble for <code>100</code>—even if the opponent plays randomly! <em>Like driving defensively: you arrive safely, not necessarily fastest.</em>
+        </div>
+      </div>
+
+      <div class="module-footer">
+        <button class="btn" onclick="goMod('mod-0')" data-i18n="m1.prev">← Roots &amp; Formalism</button>
+        <button class="btn primary" onclick="goMod('mod-2')" data-i18n="m1.next">Next: Multiplayer Max-n →</button>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 2: MAX-N ==================== -->
+    <section class="module" id="mod-2">
+      <div class="module-header">
+        <span class="eyebrow" data-i18n="m2.eyebrow">Module 2 · Multiplayer Games</span>
+        <h2 data-i18n="m2.title">Beyond Two Players: The Max-n Algorithm</h2>
+        <p data-i18n="m2.lead">What if 3 or more players compete? There is no longer a single "MAX vs. MIN" number. Instead, every state carries a <strong>vector of utilities</strong>—one per player.</p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m2.c1.h">Interactive Max-n Tree (Exact Slide 19 Example)</h3>
+        <p data-i18n="m2.c1.p">Each leaf holds a utility tuple <code>(U_A, U_B, U_C)</code>. When it is Player <strong>A</strong>'s turn, A maximizes the <span style="color:var(--max);font-weight:700;">1st number</span>. Player <strong>B</strong> maximizes the <span style="color:var(--accent);font-weight:700;">2nd number</span>. Player <strong>C</strong> maximizes the <span style="color:var(--chance);font-weight:700;">3rd number</span>.</p>
+
+        <div class="controls">
+          <button class="btn primary sm" onclick="maxnStep(-1)" data-i18n="m2.prevLvl">◀ Prev Level</button>
+          <button class="btn primary sm" onclick="maxnStep(1)" data-i18n="m2.nextLvl">Next Level ▶</button>
+          <button class="btn sm" onclick="maxnReset()" data-i18n="m2.reset">↺ Reset</button>
+          <button class="btn sm" onclick="maxnShowAll()" data-i18n="m2.all">⏭ Show Full Solution</button>
+          <span class="badge purple" id="maxn-badge">Level: Leaves only</span>
+        </div>
+
+        <div class="viz-stage">
+          <svg id="maxn-svg" viewBox="0 0 760 310" width="760" height="310"></svg>
+        </div>
+        <div class="narration-bar" id="maxn-narration">Click <strong>Next Level</strong> to propagate vectors bottom-up from Player C → Player B → Player A.</div>
+
+        <div class="callout" style="margin-top:14px;" data-i18n="m2.note">
+          <strong>Notice what happens at the root!</strong> Player A has two choices: <code>(1, 2, 6)</code> or <code>(1, 5, 3)</code>. Both give A a score of <code>1</code>, while the other players' payoffs differ dramatically. Max-n also allows implicit <em>alliances/cooperation</em> (unlike naive Multiplayer Minimax, which assumes everyone gangs up on you).
+        </div>
+      </div>
+
+      <div class="module-footer">
+        <button class="btn" onclick="goMod('mod-1')" data-i18n="m2.prev">← Minimax Algorithm</button>
+        <button class="btn primary" onclick="goMod('mod-3')" data-i18n="m2.next">Next: Alpha-Beta Pruning →</button>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 3: ALPHA-BETA PRUNING ==================== -->
+    <section class="module" id="mod-3">
+      <div class="module-header">
+        <span class="eyebrow" data-i18n="m3.eyebrow">Module 3 · Optimization</span>
+        <h2 data-i18n="m3.title">Alpha-Beta (α-β) Pruning</h2>
+        <p data-i18n="m3.lead">Minimax visits <code>O(b^m)</code> nodes. Alpha-Beta computes the <strong>exact same answer</strong> while safely ignoring branches that cannot possibly affect the final decision—cutting the exponent in half!</p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m3.c1.h">The Two Bounds: α and β</h3>
+        <div class="grid-2">
+          <div style="background:#0d1326;border:1px solid rgba(96,165,250,0.35);border-radius:10px;padding:14px;">
+            <span class="badge max" data-i18n="m3.a.badge">α (Alpha) — MAX's Guarantee</span>
+            <p style="margin-top:8px;" data-i18n="m3.a.p1">The <strong>largest</strong> value MAX can already guarantee along the current path from the root. Starts at <code>-∞</code>.</p>
+            <p data-i18n="m3.a.p2"><strong>Prune rule at MIN:</strong> If MIN finds a child <code>v ≤ α</code>, <em>stop immediately!</em> MAX already has a better option elsewhere and will never enter this MIN branch.</p>
+          </div>
+          <div style="background:#0d1326;border:1px solid rgba(251,113,133,0.35);border-radius:10px;padding:14px;">
+            <span class="badge min" data-i18n="m3.b.badge">β (Beta) — MIN's Guarantee</span>
+            <p style="margin-top:8px;" data-i18n="m3.b.p1">The <strong>lowest</strong> value MIN can already guarantee along the current path from the root. Starts at <code>+∞</code>.</p>
+            <p data-i18n="m3.b.p2"><strong>Prune rule at MAX:</strong> If MAX finds a child <code>v ≥ β</code>, <em>stop immediately!</em> MIN already has a lower option elsewhere and will never enter this MAX branch.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m3.c2.h">Interactive Alpha-Beta Step-by-Step Visualizer</h3>
+        <div class="controls">
+          <button class="btn sm active-pill" id="ab-p0" onclick="abLoadPreset(0)" data-i18n="m3.p0">Slide 24–25 Example</button>
+          <button class="btn sm" id="ab-p1" onclick="abLoadPreset(1)" data-i18n="m3.p1">Slide 28–30 Deep Exercise</button>
+          <button class="btn sm" id="ab-p2" onclick="abLoadPreset(2)" data-i18n="m3.p2">Worst Ordering (0 Pruned)</button>
+          <button class="btn sm" id="ab-p3" onclick="abLoadPreset(3)" data-i18n="m3.p3">Best Ordering (Max Pruned!)</button>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-box"><div class="lbl" data-i18n="m3.st.eval">Leaves Evaluated</div><div class="val" id="ab-stat-eval" style="color:var(--max)">0</div></div>
+          <div class="stat-box"><div class="lbl" data-i18n="m3.st.pruned">Leaves Pruned</div><div class="val" id="ab-stat-pruned" style="color:var(--accent)">0</div></div>
+          <div class="stat-box"><div class="lbl" data-i18n="m3.st.sav">Savings</div><div class="val" id="ab-stat-pct" style="color:var(--chance)">0%</div></div>
+        </div>
+
+        <div class="controls">
+          <button class="btn primary sm" id="ab-play-btn" onclick="abTogglePlay()">▶ Play</button>
+          <button class="btn sm" onclick="abStep(-1)" data-i18n="ctrl.back">◀ Step Back</button>
+          <button class="btn sm" onclick="abStep(1)" data-i18n="ctrl.fwd">Step Forward ▶</button>
+          <button class="btn sm" onclick="abResetSteps()" data-i18n="ctrl.start">↺ Start</button>
+          <button class="btn sm" onclick="abJumpEnd()" data-i18n="ctrl.end">⏭ End</button>
+          <span class="badge accent" id="ab-step-badge">Step 0 / 0</span>
+        </div>
+
+        <div class="viz-split">
+          <div>
+            <div class="viz-stage">
+              <svg id="ab-svg" viewBox="0 0 680 340" width="680" height="340"></svg>
+            </div>
+            <div class="narration-bar" id="ab-narration">Step through to see α and β propagate and prune branches!</div>
+          </div>
+          <div class="code-panel" id="ab-code">
+            <div class="code-line" data-ln="0">function Max-Value(s, α, β):</div>
+            <div class="code-line" data-ln="1">  if is_terminal(s): return utility(s)</div>
+            <div class="code-line" data-ln="2">  v = -∞</div>
+            <div class="code-line" data-ln="3">  for each a in actions(s):</div>
+            <div class="code-line" data-ln="4">    v = max(v, Min-Value(result(s,a), α, β))</div>
+            <div class="code-line" data-ln="5">    if v ≥ β: return v   // β-cutoff!</div>
+            <div class="code-line" data-ln="6">    α = max(α, v)</div>
+            <div class="code-line" data-ln="7">  return v</div>
+            <div class="code-line" data-ln="8"></div>
+            <div class="code-line" data-ln="9">function Min-Value(s, α, β):</div>
+            <div class="code-line" data-ln="10">  if is_terminal(s): return utility(s)</div>
+            <div class="code-line" data-ln="11">  v = +∞</div>
+            <div class="code-line" data-ln="12">  for each a in actions(s):</div>
+            <div class="code-line" data-ln="13">    v = min(v, Max-Value(result(s,a), α, β))</div>
+            <div class="code-line" data-ln="14">    if v ≤ α: return v   // α-cutoff!</div>
+            <div class="code-line" data-ln="15">    β = min(β, v)</div>
+            <div class="code-line" data-ln="16">  return v</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m3.c3.h">Why Move Ordering Matters: Complexity Calculator</h3>
+        <p data-i18n="m3.c3.p">Alpha-Beta's speedup depends on the order in which moves are explored (plus caching repeated states in a <strong>Transposition Table</strong>). Drag the sliders to compare node counts:</p>
+        <div class="slider-row">
+          <span data-i18n="m3.c3.b">Branching factor (b)</span>
+          <input type="range" id="cx-b" min="2" max="35" value="10" oninput="updateComplexity()" />
+          <span class="mono-val" id="cx-b-val">10</span>
+        </div>
+        <div class="slider-row">
+          <span data-i18n="m3.c3.m">Search depth (m)</span>
+          <input type="range" id="cx-m" min="2" max="12" value="6" oninput="updateComplexity()" />
+          <span class="mono-val" id="cx-m-val">6</span>
+        </div>
+        <div class="grid-3" style="margin-top:14px;">
+          <div class="stat-box"><div class="lbl">Minimax O(b^m)</div><div class="val" id="cx-mm" style="color:var(--min)">1,000,000</div></div>
+          <div class="stat-box"><div class="lbl" data-i18n="m3.c3.rand">Random α-β O(b^(3m/4))</div><div class="val" id="cx-rand" style="color:var(--chance)">31,623</div></div>
+          <div class="stat-box"><div class="lbl" data-i18n="m3.c3.best">Perfect α-β O(b^(m/2))</div><div class="val" id="cx-best" style="color:var(--accent)">1,000</div></div>
+        </div>
+      </div>
+
+      <div class="module-footer">
+        <button class="btn" onclick="goMod('mod-2')" data-i18n="m3.prev">← Multiplayer Max-n</button>
+        <button class="btn primary" onclick="goMod('mod-4')" data-i18n="m3.next">Next: Real-Time &amp; H-Minimax →</button>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 4: REAL-TIME & H-MINIMAX ==================== -->
+    <section class="module" id="mod-4">
+      <div class="module-header">
+        <span class="eyebrow" data-i18n="m4.eyebrow">Module 4 · Practical Play</span>
+        <h2 data-i18n="m4.title">Imperfect Real-Time Decisions (H-Minimax)</h2>
+        <p data-i18n="m4.lead">Even with Alpha-Beta pruning, Chess (35<sup>100</sup> nodes) cannot be searched to the end. Humans and AI both stop early and <strong>estimate</strong> who is winning.</p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m4.c1.h">1. Heuristic Evaluation Functions</h3>
+        <p data-i18n="m4.c1.p">Replace <code>is_terminal(s)</code> with a <code>cutoff_test(s, depth)</code> and replace <code>utility(s)</code> with a fast heuristic <code>eval(s) = Σ w_i · f_i(s)</code>. Adjust the weights below to see how feature weights change which chess position the AI prefers:</p>
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div style="background:#0d1326;border:1px solid var(--border-soft);border-radius:10px;padding:14px;">
+            <strong style="color:var(--max)" data-i18n="m4.posA.h">Position A — Material Advantage</strong>
+            <p style="font-size:0.84rem;margin:6px 0;" data-i18n="m4.posA.p">+2 Pawns, +1 Rook, 0 Bishop Pair, Weak King Safety (-2)</p>
+            <div style="font-family:var(--mono);font-size:1.3rem;font-weight:800;color:#fff;">eval(A) = <span id="eval-a">0</span></div>
+          </div>
+          <div style="background:#0d1326;border:1px solid var(--border-soft);border-radius:10px;padding:14px;">
+            <strong style="color:var(--accent)" data-i18n="m4.posB.h">Position B — Positional Dominance</strong>
+            <p style="font-size:0.84rem;margin:6px 0;" data-i18n="m4.posB.p">+1 Pawn, 0 Extra Rook, +2 Bishops (Pair!), Strong King Safety (+3)</p>
+            <div style="font-family:var(--mono);font-size:1.3rem;font-weight:800;color:#fff;">eval(B) = <span id="eval-b">0</span></div>
+          </div>
+        </div>
+        <div class="slider-row">
+          <span data-i18n="m4.w1">Pawn weight (w₁)</span>
+          <input type="range" id="w-pawn" min="0" max="5" step="0.5" value="1" oninput="updateEval()" />
+          <span class="mono-val" id="w-pawn-v">1.0</span>
+        </div>
+        <div class="slider-row">
+          <span data-i18n="m4.w2">Rook weight (w₂)</span>
+          <input type="range" id="w-rook" min="0" max="10" step="0.5" value="5" oninput="updateEval()" />
+          <span class="mono-val" id="w-rook-v">5.0</span>
+        </div>
+        <div class="slider-row">
+          <span data-i18n="m4.w3">Bishop weight (w₃)</span>
+          <input type="range" id="w-bish" min="0" max="6" step="0.5" value="3" oninput="updateEval()" />
+          <span class="mono-val" id="w-bish-v">3.0</span>
+        </div>
+        <div class="slider-row">
+          <span data-i18n="m4.w4">King Safety weight (w₄)</span>
+          <input type="range" id="w-king" min="0" max="5" step="0.5" value="1.5" oninput="updateEval()" />
+          <span class="mono-val" id="w-king-v">1.5</span>
+        </div>
+        <div style="margin-top:10px;">
+          <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.88rem;color:#fff;">
+            <input type="checkbox" id="w-nonlin" onchange="updateEval()" />
+            <span data-i18n="m4.nonlin">Add <strong>non-linear Bishop Pair synergy bonus (+2.5)</strong> (since two bishops together are worth more than 2× one bishop!)</span>
+          </label>
+        </div>
+        <div id="eval-verdict" class="callout good" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m4.c2.h">2. The Horizon Effect Simulator</h3>
+        <p data-i18n="m4.c2.p">Cutting off search at a fixed depth creates a dangerous blind spot: a move that looks great at depth 2 might hide a disaster at depth 3! Drag the <strong>Search Depth Cutoff</strong> slider to see what the AI chooses:</p>
+        <div class="slider-row">
+          <span data-i18n="m4.hz.lbl">Depth Cutoff (d)</span>
+          <input type="range" id="hz-depth" min="1" max="4" value="2" oninput="renderHorizon()" />
+          <span class="mono-val" id="hz-depth-val">2</span>
+        </div>
+        <div class="viz-stage">
+          <svg id="hz-svg" viewBox="0 0 680 250" width="680" height="250"></svg>
+        </div>
+        <div class="narration-bar" id="hz-narration"></div>
+        <p style="margin-top:12px;font-size:0.86rem;" data-i18n="m4.hz.sol"><strong>Solutions mentioned in slides:</strong> Lookup tables (opening books/endgame tables), beam search, and singular/quiescence extensions (keep searching unstable/capture positions past the cutoff).</p>
+      </div>
+
+      <div class="module-footer">
+        <button class="btn" onclick="goMod('mod-3')" data-i18n="m4.prev">← Alpha-Beta Pruning</button>
+        <button class="btn primary" onclick="goMod('mod-5')" data-i18n="m4.next">Next: Expectiminimax →</button>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 5: EXPECTIMINIMAX ==================== -->
+    <section class="module" id="mod-5">
+      <div class="module-header">
+        <span class="eyebrow" data-i18n="m5.eyebrow">Module 5 · Stochastic Games</span>
+        <h2 data-i18n="m5.title">Expectiminimax (Games with Chance)</h2>
+        <p data-i18n="m5.lead">Games like Backgammon involve dice rolls. Because we cannot know the roll in advance, we insert <strong>CHANCE nodes</strong> that compute the <em>expected value</em> (weighted average).</p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m5.c1.h">1. Interactive Expectiminimax Tree</h3>
+        <p data-i18n="m5.c1.p">MAX chooses between a <strong>Safe Move</strong> and a <strong>Risky Dice Move</strong>. Adjust the probability of rolling a favorable outcome (<code>p</code>) and watch the CHANCE nodes recalculate instantly!</p>
+        <div class="slider-row">
+          <span data-i18n="m5.p.lbl">Probability p (High Roll)</span>
+          <input type="range" id="ex-p" min="0.05" max="0.95" step="0.05" value="0.50" oninput="renderExpecti()" />
+          <span class="mono-val" id="ex-p-val">0.50</span>
+        </div>
+        <div class="viz-stage">
+          <svg id="ex-svg" viewBox="0 0 680 280" width="680" height="280"></svg>
+        </div>
+        <div class="narration-bar" id="ex-narration"></div>
+        <div class="callout warn" style="margin-top:12px;" data-i18n="m5.c1.note">
+          <strong>Complexity &amp; Pruning:</strong> With <code>n</code> distinct chance outcomes per ply (e.g., 21 distinct 2-dice rolls in Backgammon), time complexity jumps to <strong>O(b<sup>m</sup> · n<sup>m</sup>)</strong>. Standard α-β pruning fails at CHANCE nodes because you normally need <em>all</em> children to compute an average (unless you know strict min/max bounds on leaf values, as in Ballard's <strong>*-Minimax</strong>).
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m5.c2.h">2. Why Evaluation Scale Matters! (Slide 42 Lab)</h3>
+        <p data-i18n="m5.c2.p">In plain Minimax, only the <em>order</em> of leaf values matters (replacing 10, 20 with 100, 400 changes nothing). In Expectiminimax, <code>eval(s)</code> <strong>must be a positive linear transformation</strong> (<code>a·P(win) + b, a &gt; 0</code>) or the AI will pick the wrong move! Try it below:</p>
+        <div class="controls">
+          <button class="btn sm active-pill" id="sc-0" onclick="setScaleMode(0)" data-i18n="m5.sc0">Original Utilities</button>
+          <button class="btn sm" id="sc-1" onclick="setScaleMode(1)" data-i18n="m5.sc1">Linear: 2x + 10 (Safe ✓)</button>
+          <button class="btn sm" id="sc-2" onclick="setScaleMode(2)" data-i18n="m5.sc2">Non-Linear: x² (Breaks Choice! ✗)</button>
+          <button class="btn sm" id="sc-3" onclick="setScaleMode(3)" data-i18n="m5.sc3">Non-Linear: √x (Breaks Choice! ✗)</button>
+        </div>
+        <div class="grid-2">
+          <div style="background:#0d1326;border:1px solid var(--border-soft);border-radius:10px;padding:16px;" id="sc-safe-box"></div>
+          <div style="background:#0d1326;border:1px solid var(--border-soft);border-radius:10px;padding:16px;" id="sc-risky-box"></div>
+        </div>
+        <div id="sc-verdict" class="callout" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="module-footer">
+        <button class="btn" onclick="goMod('mod-4')" data-i18n="m5.prev">← Real-Time &amp; H-Minimax</button>
+        <button class="btn primary" onclick="goMod('mod-6')" data-i18n="m5.next">Next: Monte Carlo Tree Search →</button>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 6: MCTS ==================== -->
+    <section class="module" id="mod-6">
+      <div class="module-header">
+        <span class="eyebrow" data-i18n="m6.eyebrow">Module 6 · Modern Selective Search</span>
+        <h2 data-i18n="m6.title">Monte Carlo Tree Search (MCTS)</h2>
+        <p data-i18n="m6.lead">When branching factors are massive (like Go, with ~250 moves per turn), Minimax and Alpha-Beta hit a wall. MCTS skips exhaustive search and instead runs <strong>repeated random simulations (rollouts)</strong> focused on the most promising branches.</p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m6.c1.h">The 4 Phases of Every MCTS Iteration</h3>
+        <div class="grid-2">
+          <div style="background:#0d1326;border:1px solid var(--border-soft);border-radius:10px;padding:12px 14px;">
+            <span class="badge max" data-i18n="m6.p1.b">1. Selection</span>
+            <p style="margin-top:6px;font-size:0.86rem;" data-i18n="m6.p1.p">Start at the root and walk down the tree picking the child with the highest <strong>UCB1</strong> score until reaching a node with unexplored children.</p>
+          </div>
+          <div style="background:#0d1326;border:1px solid var(--border-soft);border-radius:10px;padding:12px 14px;">
+            <span class="badge purple" data-i18n="m6.p2.b">2. Expansion</span>
+            <p style="margin-top:6px;font-size:0.86rem;" data-i18n="m6.p2.p">Create one (or more) new child node(s) from the selected node.</p>
+          </div>
+          <div style="background:#0d1326;border:1px solid var(--border-soft);border-radius:10px;padding:12px 14px;">
+            <span class="badge chance" data-i18n="m6.p3.b">3. Simulation (Rollout)</span>
+            <p style="margin-top:6px;font-size:0.86rem;" data-i18n="m6.p3.p">Play out a fast random (or policy-guided) game from that new node until termination to get a reward.</p>
+          </div>
+          <div style="background:#0d1326;border:1px solid var(--border-soft);border-radius:10px;padding:12px 14px;">
+            <span class="badge accent" data-i18n="m6.p4.b">4. Backpropagation</span>
+            <p style="margin-top:6px;font-size:0.86rem;" data-i18n="m6.p4.p">Walk back up to the root, adding the rollout reward to each ancestor's <code>Total</code> and incrementing <code>Visits</code>.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m6.c2.h">Interactive MCTS &amp; UCB1 Sandbox</h3>
+        <p data-i18n="m6.c2.p">Start with the exact 3 iterations from <strong>Slide 48</strong>, or run live rollouts to watch UCB1 balance <strong>Exploitation</strong> (<code>X̄_n</code>) vs. <strong>Exploration</strong> (<code>c · √(ln(N_p) / N_n)</code>).</p>
+
+        <div class="slider-row">
+          <span data-i18n="m6.c.lbl">Exploration constant (c)</span>
+          <input type="range" id="mcts-c" min="0" max="4" step="0.1" value="1.4" oninput="mctsRender()" />
+          <span class="mono-val" id="mcts-c-val">1.4 (≈√2)</span>
+        </div>
+
+        <div class="controls">
+          <button class="btn primary sm" onclick="mctsRunOne()" data-i18n="m6.b1">+1 Iteration</button>
+          <button class="btn sm" onclick="mctsRunMany(10)" data-i18n="m6.b10">+10 Iterations</button>
+          <button class="btn sm" onclick="mctsRunMany(50)" data-i18n="m6.b50">+50 Iterations</button>
+          <button class="btn sm" onclick="mctsLoadSlide48()" data-i18n="m6.bs48">📘 Load Slide 48 Exact Steps</button>
+          <button class="btn sm" onclick="mctsReset()" data-i18n="m6.brst">↺ Reset Tree</button>
+          <span class="badge accent" id="mcts-iter-badge">Iterations: 0</span>
+        </div>
+
+        <div class="viz-stage">
+          <svg id="mcts-svg" viewBox="0 0 700 320" width="700" height="320"></svg>
+        </div>
+        <div class="narration-bar" id="mcts-narration">Click <strong>+1 Iteration</strong> or <strong>Load Slide 48 Exact Steps</strong> to watch Selection → Expansion → Simulation → Backpropagation!</div>
+
+        <div class="callout good" style="margin-top:12px;" data-i18n="m6.note">
+          <strong>Which action do we pick when time runs out?</strong> Pick the <strong>most visited child</strong> of the root (not just the highest raw average, which could be a lucky 1-visit fluke). Because UCB1 focuses visits on high-return moves, the most visited node has both strong average return and low uncertainty!
+        </div>
+      </div>
+
+      <div class="module-footer">
+        <button class="btn" onclick="goMod('mod-5')" data-i18n="m6.prev">← Expectiminimax</button>
+        <button class="btn primary" onclick="goMod('mod-7')" data-i18n="m6.next">Next: Comparison &amp; Quiz →</button>
+      </div>
+    </section>
+
+    <!-- ==================== MODULE 7: COMPARISON & QUIZ ==================== -->
+    <section class="module" id="mod-7">
+      <div class="module-header">
+        <span class="eyebrow" data-i18n="m7.eyebrow">Module 7 · Synthesis</span>
+        <h2 data-i18n="m7.title">Algorithm Comparison &amp; Mastery Check</h2>
+        <p data-i18n="m7.lead">Compare every algorithm from Slide 52 side-by-side, find which one fits a given game, and test your understanding.</p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m7.c1.h">1. Full Algorithm Comparison (Slide 52)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="m7.th.alg">Algorithm</th>
+                <th data-i18n="m7.th.pl"># Players</th>
+                <th data-i18n="m7.th.zs">Zero-Sum</th>
+                <th data-i18n="m7.th.coop">Cooperation</th>
+                <th data-i18n="m7.th.opt">Optimality</th>
+                <th data-i18n="m7.th.time">Time</th>
+                <th data-i18n="m7.th.space">Space</th>
+              </tr>
+            </thead>
+            <tbody data-i18n="m7.tbody">
+              <tr>
+                <td><strong>Minimax</strong></td>
+                <td>2</td>
+                <td>Required</td>
+                <td>N/A</td>
+                <td><span class="badge accent">✓ Optimal</span></td>
+                <td><code>O(b^m)</code></td>
+                <td><code>O(m)</code></td>
+              </tr>
+              <tr>
+                <td><strong>Minimax Alpha-Beta</strong></td>
+                <td>2</td>
+                <td>Required</td>
+                <td>N/A</td>
+                <td><span class="badge accent">✓ Optimal</span></td>
+                <td><code>O(b^(m/2))</code></td>
+                <td><code>O(m)</code></td>
+              </tr>
+              <tr>
+                <td><strong>Multiplayer Minimax</strong></td>
+                <td>2+</td>
+                <td>Required</td>
+                <td>No</td>
+                <td><span class="badge min">✗ No</span></td>
+                <td><code>O(b^m)</code></td>
+                <td><code>O(m)</code></td>
+              </tr>
+              <tr>
+                <td><strong>Max-n</strong></td>
+                <td>2+</td>
+                <td>Required*</td>
+                <td>Yes</td>
+                <td><span class="badge accent">✓ Optimal</span></td>
+                <td><code>O(b^m)</code></td>
+                <td><code>O(m)</code></td>
+              </tr>
+              <tr>
+                <td><strong>Expectiminimax</strong></td>
+                <td>2</td>
+                <td>Required</td>
+                <td>No</td>
+                <td><span class="badge chance">Approximate</span></td>
+                <td><code>O(b^m · n^m)</code></td>
+                <td><code>O(m)</code></td>
+              </tr>
+              <tr>
+                <td><strong>MCTS</strong></td>
+                <td>2+</td>
+                <td>Not necessary</td>
+                <td>Yes</td>
+                <td><span class="badge chance">Approximate</span></td>
+                <td><code>O(m · r)</code></td>
+                <td><code>O(m)</code> rollout / <code>O(b^m)</code> full</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:0.78rem;color:var(--text-dim);margin-top:8px;" data-i18n="m7.legend"><code>m</code> = max depth, <code>b</code> = legal moves (branching factor), <code>n</code> = chance outcomes, <code>r</code> = rollouts.</p>
+      </div>
+
+      <div class="card">
+        <h3 data-i18n="m7.c2.h">2. Quick Mastery Check (6 Questions)</h3>
+        <p data-i18n="m7.c2.p">Click an answer for each question to check your intuition.</p>
+        <div id="quiz-container"></div>
+        <div id="quiz-score-bar" class="callout good" style="display:none;"></div>
+      </div>
+
+      <div class="module-footer">
+        <button class="btn" onclick="goMod('mod-6')" data-i18n="m7.prev">← Monte Carlo Tree Search</button>
+        <button class="btn accent" onclick="goMod('mod-0')" data-i18n="m7.start">↺ Back to Start</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+/* =========================================================
+   INTERNATIONALIZATION (EN / ES)
+   ========================================================= */
+let currentLang = 'en';
+let currentMatrixIdx = 0;
+let currentScaleMode = 0;
+const EN_DOM = {};
+const L = (en, es) => (currentLang === 'es' ? es : en);
+
+const ES_DOM = {
+  'brand.title': '♟️ Búsqueda Adversarial',
+  'brand.sub': 'Guía Interactiva · Basada en <code>adversarial.pdf</code>',
+  'progress.label': 'Progreso del curso',
+  'nav.0': 'Raíces y Formalismo',
+  'nav.1': 'Algoritmo Minimax',
+  'nav.2': 'Multijugador: Max-n',
+  'nav.3': 'Poda Alfa-Beta',
+  'nav.4': 'Tiempo Real y H-Minimax',
+  'nav.5': 'Expectiminimax',
+  'nav.6': 'Búsqueda Monte Carlo (MCTS)',
+  'nav.7': 'Comparativa y Test',
+  'legend.title': 'Leyenda de nodos',
+  'legend.max': '<strong>▲ MAX</strong> — Maximiza nuestra utilidad',
+  'legend.min': '<strong>▼ MIN</strong> — Minimiza nuestra utilidad',
+  'legend.chance': '<strong>● AZAR</strong> — Evento aleatorio',
+  'legend.active': 'Camino <strong>Activo / Óptimo</strong>',
+  'legend.pruned': '<strong>Podado</strong> — Descartado de forma segura',
+
+  'ctrl.back': '◀ Paso atrás',
+  'ctrl.fwd': 'Paso adelante ▶',
+  'ctrl.start': '↺ Inicio',
+  'ctrl.end': '⏭ Fin',
+
+  'm0.eyebrow': 'Módulo 0 · Fundamentos',
+  'm0.title': 'De la Búsqueda Simple a la Búsqueda Adversarial',
+  'm0.lead': 'Antes de ver los algoritmos, entendamos <em>por qué</em> los juegos requieren un tipo de búsqueda completamente distinto a encontrar un camino en un mapa.',
+  'm0.c1.h': '1. Mundos de un Agente vs. Multiagente',
+  'm0.c1.sa': 'Búsqueda Simple (Un agente)',
+  'm0.c1.sa.list': '<li>Solo actúa <strong>un agente</strong> en el entorno.</li><li>El entorno es estático o predecible (no es malicioso).</li><li>Enfoque: encontrar el <strong>camino más corto o de menor coste</strong> hacia la meta.</li><li><strong>Objetivo:</strong> Devolver un <em>camino solución</em> completo (ej. A*, BFS, Dijkstra).</li>',
+  'm0.c1.ma': 'Búsqueda Adversarial (Multiagente)',
+  'm0.c1.ma.list': '<li><strong>Dos o más agentes</strong> compiten activamente.</li><li>Tu oponente intenta activamente <strong>minimizar tu utilidad</strong>.</li><li>No basta con elegir un camino fijo: ¡debes planificar para cada posible respuesta!</li><li><strong>Objetivo:</strong> Encontrar el <strong>siguiente movimiento óptimo</strong> (una estrategia).</li>',
+  'm0.c1.note': '<strong>Por qué los juegos son difíciles:</strong> En el ajedrez hay de media ~35 jugadas legales por turno y las partidas duran ~50 jugadas por jugador (100 niveles). Eso produce un árbol de unos <strong>35<sup>100</sup></strong> nodos: ¡más que el número de átomos en el universo observable!',
+  'm0.c2.h': '2. Taxonomía de Juegos (Haz clic en cualquier cuadrante)',
+  'm0.c2.p': 'Cada juego requiere algoritmos distintos según si existe <strong>azar</strong> y si los jugadores ven el <strong>tablero completo</strong>.',
+  'm0.mx.det': 'Determinista (Sin azar)',
+  'm0.mx.ch': 'Azar (Eventos aleatorios)',
+  'm0.mx.perf': 'Información perfecta<br><span style="font-weight:400;font-size:0.74rem;color:var(--text-dim)">(Se ve todo)</span>',
+  'm0.mx.c0': '<strong>Ajedrez, Damas, Go, Tres en raya</strong><span>Sin estado oculto, sin dados.</span>',
+  'm0.mx.c1': '<strong>Backgammon, Monopoly</strong><span>El tablero es visible, pero los dados añaden azar.</span>',
+  'm0.mx.imperf': 'Información imperfecta<br><span style="font-weight:400;font-size:0.74rem;color:var(--text-dim)">(Estado oculto)</span>',
+  'm0.mx.c2': '<strong>Hundir la flota</strong><span>Sin dados, pero los barcos rivales están ocultos.</span>',
+  'm0.mx.c3': '<strong>Póker, Bridge</strong><span>Combina cartas aleatorias (azar) y manos ocultas.</span>',
+  'm0.c3.h': '3. Formalizando un Juego — Inspector en Vivo de Tres en Raya',
+  'm0.c3.p': 'Todo juego en búsqueda adversarial se define con <strong>6 componentes formales</strong>. Haz clic en el tablero para jugar como <strong style="color:var(--max)">X (Jugador 0)</strong> y observa cómo se actualiza el estado formal en tiempo real.',
+  'm0.ttt.reset': '↺ Reiniciar tablero',
+  'm0.ttt.ai': '🤖 Que Minimax juegue O',
+  'm0.ttt.hints': '👁 Ver valores Minimax',
+  'm0.next': 'Siguiente: Algoritmo Minimax →',
+
+  'm1.eyebrow': 'Módulo 1 · Algoritmo Base',
+  'm1.title': 'El Algoritmo Minimax',
+  'm1.lead': 'Asume que tu oponente es un genio que siempre elige la jugada que más te perjudica. Trabaja hacia atrás desde el final de la partida para hallar tu mejor movimiento hoy.',
+  'm1.c1.h': 'Cómo funciona Minimax en 4 líneas',
+  'm1.pw.term': '<span class="badge accent">Terminal</span> si is_terminal(s)',
+  'm1.pw.max': '<span class="badge max">MAX</span> si player(s) == MAX',
+  'm1.pw.min': '<span class="badge min">MIN</span> si player(s) == MIN',
+  'm1.c1.p': 'Como construir todo el árbol con Búsqueda en Anchura (BFS) desbordaría la memoria, Minimax se implementa recursivamente con <strong>Búsqueda en Profundidad (DFS)</strong>: complejidad temporal <code>O(b^m)</code> y espacial solo <code>O(b·m)</code> (o <code>O(m)</code> si las acciones se generan una a una).',
+  'm1.c2.h': 'Visualizador Interactivo Paso a Paso de Minimax',
+  'm1.c2.p': 'Observa cómo DFS baja hasta las hojas y propaga los valores hacia arriba. <strong>Consejo:</strong> ¡Haz clic en cualquier número de las hojas para editarlo y ver cómo cambia todo el árbol!',
+  'm1.p0': 'Ejemplo Diapositiva 12',
+  'm1.p1': 'Ejercicio Diapositiva 13',
+  'm1.rand': '🎲 Hojas aleatorias',
+  'm1.quiz': '✏️ Modo Práctica (Ocultar ?)',
+  'm1.qbanner': '<strong>Modo Práctica (Diapositiva 13):</strong> Calcula los valores MINIMAX para <strong>B, C, D</strong> (nodos MIN) y <strong>A</strong> (nodo MAX), y comprueba tus respuestas.',
+  'm1.qcheck': 'Comprobar',
+  'm1.c3.h': 'Limitación clave: Oponentes subóptimos',
+  'm1.c3.p': 'Minimax es óptimo <strong>solo contra un oponente óptimo</strong>. Su valor es un <strong>mínimo garantizado (suelo), no una predicción</strong>.',
+  'm1.c3.ex': '<strong>Ejemplo:</strong> Supón que la Rama 1 garantiza <code>+3</code> (hojas: <code>3, 3</code>), mientras la Rama 2 tiene hojas <code>(2, 100)</code>. Minimax asume que el rival nunca cometerá un error, así que elige la Rama 1 (<code>3</code>) y rechaza arriesgarse por <code>100</code>, ¡incluso si el oponente juega al azar! <em>Como conducir a la defensiva: llegas seguro, pero no necesariamente más rápido.</em>',
+  'm1.prev': '← Raíces y Formalismo',
+  'm1.next': 'Siguiente: Multijugador Max-n →',
+
+  'm2.eyebrow': 'Módulo 2 · Juegos Multijugador',
+  'm2.title': 'Más allá de Dos Jugadores: El Algoritmo Max-n',
+  'm2.lead': '¿Qué ocurre si compiten 3 o más jugadores? Ya no existe un único número «MAX vs. MIN». Ahora cada estado almacena un <strong>vector de utilidades</strong>, uno por jugador.',
+  'm2.c1.h': 'Árbol Interactivo Max-n (Ejemplo exacto Diapositiva 19)',
+  'm2.c1.p': 'Cada hoja contiene una tupla <code>(U_A, U_B, U_C)</code>. Cuando le toca al Jugador <strong>A</strong>, maximiza el <span style="color:var(--max);font-weight:700;">1.er número</span>. El Jugador <strong>B</strong> maximiza el <span style="color:var(--accent);font-weight:700;">2.º número</span>. El Jugador <strong>C</strong> maximiza el <span style="color:var(--chance);font-weight:700;">3.er número</span>.',
+  'm2.prevLvl': '◀ Nivel anterior',
+  'm2.nextLvl': 'Siguiente nivel ▶',
+  'm2.reset': '↺ Reiniciar',
+  'm2.all': '⏭ Ver solución completa',
+  'm2.note': '<strong>¡Fíjate en lo que pasa en la raíz!</strong> El Jugador A tiene dos opciones: <code>(1, 2, 6)</code> o <code>(1, 5, 3)</code>. Ambas dan a A una puntuación de <code>1</code>, mientras que las ganancias de los demás cambian mucho. Max-n también permite <em>alianzas/cooperación</em> implícita (a diferencia del Minimax multijugador ingenuo, que asume que todos van contra ti).',
+  'm2.prev': '← Algoritmo Minimax',
+  'm2.next': 'Siguiente: Poda Alfa-Beta →',
+
+  'm3.eyebrow': 'Módulo 3 · Optimización',
+  'm3.title': 'Poda Alfa-Beta (α-β)',
+  'm3.lead': 'Minimax visita <code>O(b^m)</code> nodos. Alfa-Beta calcula <strong>exactamente la misma respuesta</strong> ignorando de forma segura las ramas que no pueden influir en la decisión final, ¡reduciendo el exponente a la mitad!',
+  'm3.c1.h': 'Las Dos Cotas: α y β',
+  'm3.a.badge': 'α (Alfa) — Garantía de MAX',
+  'm3.a.p1': 'El valor <strong>más alto</strong> que MAX ya puede garantizar a lo largo del camino actual desde la raíz. Empieza en <code>-∞</code>.',
+  'm3.a.p2': '<strong>Regla de poda en MIN:</strong> Si MIN encuentra un hijo <code>v ≤ α</code>, <em>¡detente de inmediato!</em> MAX ya tiene una opción mejor en otra rama y nunca elegirá esta.',
+  'm3.b.badge': 'β (Beta) — Garantía de MIN',
+  'm3.b.p1': 'El valor <strong>más bajo</strong> que MIN ya puede garantizar a lo largo del camino actual desde la raíz. Empieza en <code>+∞</code>.',
+  'm3.b.p2': '<strong>Regla de poda en MAX:</strong> Si MAX encuentra un hijo <code>v ≥ β</code>, <em>¡detente de inmediato!</em> MIN ya tiene una opción menor en otra rama y nunca elegirá esta.',
+  'm3.c2.h': 'Visualizador Interactivo Paso a Paso de Poda Alfa-Beta',
+  'm3.p0': 'Ejemplo Diapositivas 24–25',
+  'm3.p1': 'Ejercicio Diapositivas 28–30',
+  'm3.p2': 'Peor orden (0 podas)',
+  'm3.p3': 'Mejor orden (¡Máxima poda!)',
+  'm3.st.eval': 'Hojas evaluadas',
+  'm3.st.pruned': 'Hojas podadas',
+  'm3.st.sav': 'Ahorro',
+  'm3.c3.h': 'Por qué importa el orden de jugadas: Calculadora de Complejidad',
+  'm3.c3.p': 'La aceleración de Alfa-Beta depende del orden en que se exploran las jugadas (además de guardar estados repetidos en una <strong>Tabla de Transposición</strong>). Mueve los controles para comparar nodos:',
+  'm3.c3.b': 'Factor de ramificación (b)',
+  'm3.c3.m': 'Profundidad de búsqueda (m)',
+  'm3.c3.rand': 'α-β Aleatorio O(b^(3m/4))',
+  'm3.c3.best': 'α-β Perfecto O(b^(m/2))',
+  'm3.prev': '← Multijugador Max-n',
+  'm3.next': 'Siguiente: Tiempo Real y H-Minimax →',
+
+  'm4.eyebrow': 'Módulo 4 · Juego Práctico',
+  'm4.title': 'Decisiones Imperfectas en Tiempo Real (H-Minimax)',
+  'm4.lead': 'Incluso con poda Alfa-Beta, el ajedrez (35<sup>100</sup> nodos) no puede explorarse hasta el final. Tanto humanos como IA se detienen antes y <strong>estiman</strong> quién va ganando.',
+  'm4.c1.h': '1. Funciones de Evaluación Heurística',
+  'm4.c1.p': 'Sustituye <code>is_terminal(s)</code> por un test de corte <code>cutoff_test(s, depth)</code> y <code>utility(s)</code> por una heurística rápida <code>eval(s) = Σ w_i · f_i(s)</code>. Ajusta los pesos para ver qué posición prefiere la IA:',
+  'm4.posA.h': 'Posición A — Ventaja de Material',
+  'm4.posA.p': '+2 Peones, +1 Torre, 0 Pareja de Alfiles, Seguridad del Rey débil (-2)',
+  'm4.posB.h': 'Posición B — Dominio Posicional',
+  'm4.posB.p': '+1 Peón, 0 Torres extra, +2 Alfiles (¡Pareja!), Seguridad del Rey fuerte (+3)',
+  'm4.w1': 'Peso de Peón (w₁)',
+  'm4.w2': 'Peso de Torre (w₂)',
+  'm4.w3': 'Peso de Alfil (w₃)',
+  'm4.w4': 'Seguridad del Rey (w₄)',
+  'm4.nonlin': 'Añadir <strong>bonificación no lineal por Pareja de Alfiles (+2.5)</strong> (¡dos alfiles juntos valen más que el doble de uno!)',
+  'm4.c2.h': '2. Simulador del Efecto Horizonte',
+  'm4.c2.p': 'Cortar la búsqueda a una profundidad fija crea un punto ciego peligroso: una jugada que parece genial en profundidad 2 puede esconder un desastre en profundidad 3. Mueve el <strong>Límite de Profundidad</strong>:',
+  'm4.hz.lbl': 'Límite de profundidad (d)',
+  'm4.hz.sol': '<strong>Soluciones en las diapositivas:</strong> Tablas de consulta (libros de aperturas/finales), búsqueda en haz (beam search) y extensiones singulares/de quietud (seguir explorando capturas inestables más allá del corte).',
+  'm4.prev': '← Poda Alfa-Beta',
+  'm4.next': 'Siguiente: Expectiminimax →',
+
+  'm5.eyebrow': 'Módulo 5 · Juegos Estocásticos',
+  'm5.title': 'Expectiminimax (Juegos con Azar)',
+  'm5.lead': 'Juegos como el Backgammon incluyen tiradas de dados. Como no sabemos qué saldrá, añadimos <strong>nodos de AZAR (CHANCE)</strong> que calculan el <em>valor esperado</em> (media ponderada).',
+  'm5.c1.h': '1. Árbol Interactivo Expectiminimax',
+  'm5.c1.p': 'MAX elige entre una <strong>Jugada Segura</strong> y una <strong>Jugada Arriesgada</strong>. Ajusta la probabilidad de sacar una buena tirada (<code>p</code>) y mira cómo cambian los nodos de azar:',
+  'm5.p.lbl': 'Probabilidad p (Tirada alta)',
+  'm5.c1.note': '<strong>Complejidad y Poda:</strong> Con <code>n</code> resultados aleatorios distintos por turno (ej. 21 tiradas distintas de 2 dados en Backgammon), el tiempo sube a <strong>O(b<sup>m</sup> · n<sup>m</sup>)</strong>. La poda α-β estándar falla en nodos de azar porque normalmente necesitas <em>todos</em> los hijos para calcular la media (salvo que conozcas cotas estrictas de las hojas, como en <strong>*-Minimax</strong> de Ballard).',
+  'm5.c2.h': '2. ¡Por qué importa la escala de evaluación! (Lab Diapositiva 42)',
+  'm5.c2.p': 'En Minimax solo importa el <em>orden</em> de los valores. En Expectiminimax, <code>eval(s)</code> <strong>debe ser una transformación lineal positiva</strong> (<code>a·P(ganar) + b, a &gt; 0</code>) o la IA elegirá mal. Pruébalo:',
+  'm5.sc0': 'Utilidades originales',
+  'm5.sc1': 'Lineal: 2x + 10 (Seguro ✓)',
+  'm5.sc2': 'No lineal: x² (¡Rompe la decisión! ✗)',
+  'm5.sc3': 'No lineal: √x (¡Distorsiona! ✗)',
+  'm5.prev': '← Tiempo Real y H-Minimax',
+  'm5.next': 'Siguiente: Búsqueda Monte Carlo (MCTS) →',
+
+  'm6.eyebrow': 'Módulo 6 · Búsqueda Selectiva Moderna',
+  'm6.title': 'Búsqueda en Árbol Monte Carlo (MCTS)',
+  'm6.lead': 'Cuando el factor de ramificación es enorme (como Go, ~250 jugadas/turno), Minimax y Alfa-Beta chocan contra un muro. MCTS sustituye la búsqueda exhaustiva por <strong>simulaciones aleatorias repetidas (rollouts)</strong> centradas en las ramas más prometedoras.',
+  'm6.c1.h': 'Las 4 Fases de cada Iteración de MCTS',
+  'm6.p1.b': '1. Selección',
+  'm6.p1.p': 'Empieza en la raíz y desciende eligiendo el hijo con mayor puntuación <strong>UCB1</strong> hasta llegar a un nodo con hijos sin explorar.',
+  'm6.p2.b': '2. Expansión',
+  'm6.p2.p': 'Crea uno (o más) nodos hijo nuevos a partir del nodo seleccionado.',
+  'm6.p3.b': '3. Simulación (Rollout)',
+  'm6.p3.p': 'Juega una partida rápida aleatoria (o guiada por una política) desde ese nuevo nodo hasta el final para obtener una recompensa.',
+  'm6.p4.b': '4. Retropropagación',
+  'm6.p4.p': 'Sube de vuelta hasta la raíz sumando la recompensa al <code>Total</code> e incrementando las <code>Visitas</code> de cada ancestro.',
+  'm6.c2.h': 'Laboratorio Interactivo de MCTS y UCB1',
+  'm6.c2.p': 'Empieza con las 3 iteraciones exactas de la <strong>Diapositiva 48</strong> o ejecuta simulaciones en vivo para ver cómo UCB1 equilibra <strong>Explotación</strong> (<code>X̄_n</code>) vs. <strong>Exploración</strong> (<code>c · √(ln(N_p) / N_n)</code>).',
+  'm6.c.lbl': 'Constante de exploración (c)',
+  'm6.b1': '+1 Iteración',
+  'm6.b10': '+10 Iteraciones',
+  'm6.b50': '+50 Iteraciones',
+  'm6.bs48': '📘 Cargar pasos exactos Diap. 48',
+  'm6.brst': '↺ Reiniciar árbol',
+  'm6.note': '<strong>¿Qué acción elegimos cuando se acaba el tiempo?</strong> Elige el <strong>hijo más visitado</strong> de la raíz (no solo el de mayor media bruta, que podría ser suerte de 1 visita). Como UCB1 concentra visitas en buenas jugadas, el más visitado combina buen retorno y baja incertidumbre.',
+  'm6.prev': '← Expectiminimax',
+  'm6.next': 'Siguiente: Comparativa y Test →',
+
+  'm7.eyebrow': 'Módulo 7 · Síntesis',
+  'm7.title': 'Comparativa de Algoritmos y Test de Dominio',
+  'm7.lead': 'Compara todos los algoritmos de la Diapositiva 52 lado a lado y pon a prueba tu comprensión.',
+  'm7.c1.h': '1. Comparativa Completa de Algoritmos (Diapositiva 52)',
+  'm7.th.alg': 'Algoritmo',
+  'm7.th.pl': '# Jugadores',
+  'm7.th.zs': 'Suma Cero',
+  'm7.th.coop': 'Cooperación',
+  'm7.th.opt': 'Optimalidad',
+  'm7.th.time': 'Tiempo',
+  'm7.th.space': 'Espacio',
+  'm7.tbody': `
+    <tr><td><strong>Minimax</strong></td><td>2</td><td>Requerido</td><td>N/A</td><td><span class="badge accent">✓ Óptimo</span></td><td><code>O(b^m)</code></td><td><code>O(m)</code></td></tr>
+    <tr><td><strong>Minimax Alfa-Beta</strong></td><td>2</td><td>Requerido</td><td>N/A</td><td><span class="badge accent">✓ Óptimo</span></td><td><code>O(b^(m/2))</code></td><td><code>O(m)</code></td></tr>
+    <tr><td><strong>Minimax Multijugador</strong></td><td>2+</td><td>Requerido</td><td>No</td><td><span class="badge min">✗ No</span></td><td><code>O(b^m)</code></td><td><code>O(m)</code></td></tr>
+    <tr><td><strong>Max-n</strong></td><td>2+</td><td>Requerido*</td><td>Sí</td><td><span class="badge accent">✓ Óptimo</span></td><td><code>O(b^m)</code></td><td><code>O(m)</code></td></tr>
+    <tr><td><strong>Expectiminimax</strong></td><td>2</td><td>Requerido</td><td>No</td><td><span class="badge chance">Aproximado</span></td><td><code>O(b^m · n^m)</code></td><td><code>O(m)</code></td></tr>
+    <tr><td><strong>MCTS</strong></td><td>2+</td><td>No necesario</td><td>Sí</td><td><span class="badge chance">Aproximado</span></td><td><code>O(m · r)</code></td><td><code>O(m)</code> rollout / <code>O(b^m)</code> completo</td></tr>
+  `,
+  'm7.legend': '<code>m</code> = profundidad máxima, <code>b</code> = jugadas legales (factor de ramificación), <code>n</code> = resultados aleatorios, <code>r</code> = simulaciones (rollouts).',
+  'm7.c2.h': '2. Test Rápido de Dominio (6 Preguntas)',
+  'm7.c2.p': 'Haz clic en una respuesta para comprobar tu intuición.',
+  'm7.prev': '← Búsqueda Monte Carlo (MCTS)',
+  'm7.start': '↺ Volver al inicio'
+};
+
+function snapshotEnglishDOM() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    EN_DOM[el.dataset.i18n] = el.innerHTML;
+  });
+}
+
+function setLang(lang) {
+  currentLang = lang === 'es' ? 'es' : 'en';
+  try { localStorage.setItem('adv_search_lang', currentLang); } catch (_) {}
+  document.documentElement.lang = currentLang;
+  document.title = L('Adversarial Search — Interactive Explorer', 'Búsqueda Adversarial — Explorador Interactivo');
+  document.getElementById('lang-en').classList.toggle('active', currentLang === 'en');
+  document.getElementById('lang-es').classList.toggle('active', currentLang === 'es');
+
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.dataset.i18n;
+    el.innerHTML = currentLang === 'es' && ES_DOM[k] !== undefined ? ES_DOM[k] : EN_DOM[k];
+  });
+
+  // Update play/pause buttons
+  document.getElementById('mm-play-btn').textContent = mmTimer ? L('⏸ Pause', '⏸ Pausar') : L('▶ Play', '▶ Reproducir');
+  document.getElementById('ab-play-btn').textContent = abTimer ? L('⏸ Pause', '⏸ Pausar') : L('▶ Play', '▶ Reproducir');
+
+  // Re-render all dynamic components in the new language
+  document.getElementById('matrix-info').innerHTML = getMatrixDescriptions()[currentMatrixIdx];
+  tttRender();
+  mmSteps = buildMinimaxTrace(mmLeaves);
+  mmIdx = Math.min(mmIdx, mmSteps.length - 1);
+  mmRender();
+  maxnRender();
+  abSteps = buildABTrace(abTree);
+  abIdx = Math.min(abIdx, abSteps.length - 1);
+  abRender();
+  updateEval();
+  renderHorizon();
+  renderExpecti();
+  setScaleMode(currentScaleMode);
+  if (mctsIters === 0) mctsLastMsg = L('Click <strong>+1 Iteration</strong> or <strong>Load Slide 48 Exact Steps</strong> to watch MCTS run!', 'Haz clic en <strong>+1 Iteración</strong> o <strong>Cargar pasos exactos Diap. 48</strong> para ver MCTS en acción.');
+  mctsRender();
+  renderQuiz();
+}
+
+/* =========================================================
+   NAVIGATION & PROGRESS
+   ========================================================= */
+const visitedMods = new Set(['mod-0']);
+const modOrder = ['mod-0','mod-1','mod-2','mod-3','mod-4','mod-5','mod-6','mod-7'];
+
+function goMod(id) {
+  document.querySelectorAll('.module').forEach(m => m.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  visitedMods.add(id);
+
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    const m = btn.dataset.mod;
+    btn.classList.toggle('active', m === id);
+    btn.classList.toggle('visited', visitedMods.has(m));
+  });
+
+  const pct = Math.round((visitedMods.size / modOrder.length) * 100);
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-text').textContent = `${visitedMods.size} / ${modOrder.length}`;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.addEventListener('click', () => goMod(btn.dataset.mod));
+});
+
+/* =========================================================
+   MODULE 0: MATRIX & TIC-TAC-TOE FORMAL INSPECTOR
+   ========================================================= */
+function getMatrixDescriptions() {
+  return currentLang === 'es' ? [
+    '<strong>Determinista + Información Perfecta (Ajedrez, Damas, Go, Tres en raya):</strong> Sin dados ni cartas ocultas. Es el «Hola Mundo» de la búsqueda adversarial: resuelto con <strong>Minimax</strong>, <strong>Alfa-Beta</strong>, <strong>H-Minimax</strong> y <strong>MCTS</strong>.',
+    '<strong>Azar + Información Perfecta (Backgammon, Monopoly):</strong> Todos ven el tablero completo, pero los dados añaden aleatoriedad. Se resuelve con <strong>Expectiminimax</strong> (y MCTS).',
+    '<strong>Determinista + Información Imperfecta (Hundir la flota):</strong> Sin azar durante la partida, pero el estado rival oculto obliga a razonar sobre estados de creencia (conjuntos de tableros posibles).',
+    '<strong>Azar + Información Imperfecta (Póker, Bridge):</strong> La categoría más difícil: combina eventos aleatorios (reparto de cartas) e información oculta (manos rivales), requiriendo teoría de juegos y búsqueda probabilística.'
+  ] : [
+    '<strong>Deterministic + Perfect Information (Chess, Checkers, Go, Tic-Tac-Toe):</strong> No dice, no hidden cards. This is the "Hello World" of adversarial search—covered by <strong>Minimax</strong>, <strong>Alpha-Beta</strong>, <strong>H-Minimax</strong>, and <strong>MCTS</strong>.',
+    '<strong>Chance + Perfect Information (Backgammon, Monopoly):</strong> Everyone sees the full board, but dice introduce randomness. Handled by <strong>Expectiminimax</strong> (and MCTS).',
+    '<strong>Deterministic + Imperfect Information (Battleships):</strong> No randomness during play, but hidden opponent state means you must reason over belief states (sets of possible hidden boards).',
+    '<strong>Chance + Imperfect Information (Poker, Bridge):</strong> The hardest category—combines both random events (card deals) and hidden information (opponent hands), requiring game theory &amp; probabilistic search.'
+  ];
+}
+
+function selectMatrix(idx, el) {
+  currentMatrixIdx = idx;
+  document.querySelectorAll('.matrix-cell').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  document.getElementById('matrix-info').innerHTML = getMatrixDescriptions()[idx];
+}
+
+let tttBoard = Array(9).fill(' ');
+let tttTurn = 0; // 0 = X (MAX), 1 = O (MIN)
+let tttShowHints = false;
+
+function tttWinner(b) {
+  const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  for (const [a,c,d] of lines) {
+    if (b[a] !== ' ' && b[a] === b[c] && b[a] === b[d]) return { w: b[a], line: [a,c,d] };
+  }
+  return null;
+}
+function tttIsTerminal(b) {
+  return tttWinner(b) !== null || !b.includes(' ');
+}
+function tttMinimax(b, isMax) {
+  const win = tttWinner(b);
+  if (win) return win.w === 'X' ? 1 : -1;
+  if (!b.includes(' ')) return 0;
+  let best = isMax ? -Infinity : Infinity;
+  for (let i = 0; i < 9; i++) {
+    if (b[i] === ' ') {
+      b[i] = isMax ? 'X' : 'O';
+      const val = tttMinimax(b, !isMax);
+      b[i] = ' ';
+      best = isMax ? Math.max(best, val) : Math.min(best, val);
+    }
+  }
+  return best;
+}
+
+function tttRender() {
+  const el = document.getElementById('ttt-board');
+  el.innerHTML = '';
+  const winObj = tttWinner(tttBoard);
+  const term = tttIsTerminal(tttBoard);
+
+  for (let i = 0; i < 9; i++) {
+    const btn = document.createElement('button');
+    btn.className = 'ttt-cell';
+    if (tttBoard[i] === 'X') btn.classList.add('x');
+    if (tttBoard[i] === 'O') btn.classList.add('o');
+    if (winObj && winObj.line.includes(i)) btn.classList.add('win');
+    btn.disabled = term || tttBoard[i] !== ' ';
+    btn.textContent = tttBoard[i] === ' ' ? '' : tttBoard[i];
+
+    if (tttShowHints && !term && tttBoard[i] === ' ') {
+      const copy = tttBoard.slice();
+      copy[i] = tttTurn === 0 ? 'X' : 'O';
+      const score = tttMinimax(copy, tttTurn !== 0);
+      const hint = document.createElement('span');
+      hint.className = 'ttt-hint';
+      hint.textContent = score > 0 ? '+1' : score < 0 ? '-1' : '0';
+      hint.style.color = score > 0 ? '#60a5fa' : score < 0 ? '#fb7185' : '#fbbf24';
+      btn.appendChild(hint);
+    }
+
+    btn.onclick = () => {
+      tttBoard[i] = tttTurn === 0 ? 'X' : 'O';
+      tttTurn = 1 - tttTurn;
+      tttRender();
+    };
+    el.appendChild(btn);
+  }
+
+  const status = document.getElementById('ttt-status');
+  if (winObj) status.textContent = L(`Terminal! Winner: ${winObj.w} (Player ${winObj.w === 'X' ? 0 : 1})`, `¡Terminal! Ganador: ${winObj.w} (Jugador ${winObj.w === 'X' ? 0 : 1})`);
+  else if (term) status.textContent = L('Terminal! Draw (Utility = 0)', '¡Terminal! Empate (Utilidad = 0)');
+  else status.textContent = L(`Turn: ${tttTurn === 0 ? 'X (Player 0 / MAX)' : 'O (Player 1 / MIN)'}`, `Turno: ${tttTurn === 0 ? 'X (Jugador 0 / MAX)' : 'O (Jugador 1 / MIN)'}`);
+
+  const actions = [];
+  for (let i = 0; i < 9; i++) {
+    if (tttBoard[i] === ' ') actions.push(`(${Math.floor(i/3)},${i%3})`);
+  }
+  const uX = !term
+    ? L('N/A (not terminal)', 'N/A (no terminal)')
+    : winObj
+    ? (winObj.w === 'X' ? L('+1 (X wins)', '+1 (gana X)') : L('-1 (O wins)', '-1 (gana O)'))
+    : L('0 (Draw)', '0 (Empate)');
+  const fmtCell = c => c === 'X'
+    ? '<span style="color:var(--max);font-weight:700;">"X"</span>'
+    : c === 'O'
+    ? '<span style="color:var(--min);font-weight:700;">"O"</span>'
+    : '<span style="color:var(--text-dim);">" "</span>';
+  const boardLines = [0, 3, 6].map(r =>
+    `  [${fmtCell(tttBoard[r])}, ${fmtCell(tttBoard[r+1])}, ${fmtCell(tttBoard[r+2])}]`
+  ).join(',\n');
+
+  document.getElementById('ttt-formal').innerHTML = `
+    <div class="state-row">
+      <div class="state-key">${L('state s (board)', 'estado s (tablero)')}</div>
+      <div class="state-val"><pre class="board-pre">[\n${boardLines}\n]</pre></div>
+    </div>
+    <div class="state-row">
+      <div class="state-key">player(s)</div>
+      <div class="state-val"><span class="badge ${tttTurn === 0 ? 'max' : 'min'}">${tttTurn} (${tttTurn === 0 ? 'X · MAX' : 'O · MIN'})</span></div>
+    </div>
+    <div class="state-row">
+      <div class="state-key">actions(s)</div>
+      <div class="state-val">${actions.length ? '{ ' + actions.join(', ') + ' }' : L('∅ (no legal moves)', '∅ (sin jugadas legales)')}</div>
+    </div>
+    <div class="state-row">
+      <div class="state-key">is_terminal(s)</div>
+      <div class="state-val"><span class="badge ${term ? 'accent' : 'purple'}">${term}</span></div>
+    </div>
+    <div class="state-row">
+      <div class="state-key">utility(s, X)</div>
+      <div class="state-val">${uX}</div>
+    </div>
+  `;
+}
+
+function tttReset() {
+  tttBoard = Array(9).fill(' ');
+  tttTurn = 0;
+  tttRender();
+}
+function tttToggleHints() {
+  tttShowHints = !tttShowHints;
+  document.getElementById('ttt-hints-btn').classList.toggle('active-pill', tttShowHints);
+  tttRender();
+}
+function tttPlayAI() {
+  if (tttIsTerminal(tttBoard)) return;
+  const isMax = tttTurn === 0;
+  let bestMove = -1;
+  let bestVal = isMax ? -Infinity : Infinity;
+  for (let i = 0; i < 9; i++) {
+    if (tttBoard[i] === ' ') {
+      tttBoard[i] = isMax ? 'X' : 'O';
+      const val = tttMinimax(tttBoard, !isMax);
+      tttBoard[i] = ' ';
+      if ((isMax && val > bestVal) || (!isMax && val < bestVal)) {
+        bestVal = val;
+        bestMove = i;
+      }
+    }
+  }
+  if (bestMove !== -1) {
+    tttBoard[bestMove] = isMax ? 'X' : 'O';
+    tttTurn = 1 - tttTurn;
+    tttRender();
+  }
+}
+
+/* =========================================================
+   MODULE 1: MINIMAX STEP-BY-STEP VISUALIZER
+   ========================================================= */
+const mmPresets = [
+  [3, 12, 8, 2, 4, 6, 14, 5, 2],    // Slide 12
+  [7, 1, 5, 20, 13, 12, 7, 3, 2]    // Slide 13 Exercise
+];
+let mmLeaves = mmPresets[0].slice();
+let mmSteps = [];
+let mmIdx = 0;
+let mmTimer = null;
+let mmQuizMode = false;
+
+function buildMinimaxTrace(leaves) {
+  const steps = [];
+  const vals = { A: null, B: null, C: null, D: null };
+  const visited = new Set();
+  const minIds = ['B', 'C', 'D'];
+  const edgeActs = ['a1', 'a2', 'a3'];
+
+  steps.push({
+    active: 'A', vals: { ...vals }, visited: new Set(visited), bestEdge: null, codeLine: 3,
+    msg: L('Start at root <strong>A (MAX)</strong>. Initialize <code>v = -∞</code> and explore children via DFS.', 'Empezamos en la raíz <strong>A (MAX)</strong>. Inicializamos <code>v = -∞</code> y exploramos los hijos con DFS.')
+  });
+
+  let bestA = -Infinity;
+  let bestChildA = null;
+
+  for (let i = 0; i < 3; i++) {
+    const mId = minIds[i];
+    steps.push({
+      active: mId, vals: { ...vals }, visited: new Set(visited), bestEdge: bestChildA, codeLine: 10,
+      msg: L(`Enter <strong>${mId} (MIN)</strong> via action <code>${edgeActs[i]}</code>. Initialize <code>v = +∞</code>.`, `Entramos en <strong>${mId} (MIN)</strong> mediante la acción <code>${edgeActs[i]}</code>. Inicializamos <code>v = +∞</code>.`)
+    });
+
+    let bestM = Infinity;
+    for (let j = 0; j < 3; j++) {
+      const lIdx = i * 3 + j;
+      const lId = 'L' + lIdx;
+      const lv = leaves[lIdx];
+      visited.add(lId);
+      const improved = lv < bestM;
+      if (improved) bestM = lv;
+      vals[mId] = bestM;
+      steps.push({
+        active: lId, vals: { ...vals }, visited: new Set(visited), bestEdge: bestChildA, codeLine: 14,
+        msg: L(`Evaluate leaf <strong>${lv}</strong>. ${mId} (MIN) updates <code>v = min(${improved ? 'prev' : bestM}, ${lv}) = ${bestM}</code>.`, `Evaluamos la hoja <strong>${lv}</strong>. ${mId} (MIN) actualiza <code>v = min(${improved ? 'ant' : bestM}, ${lv}) = ${bestM}</code>.`)
+      });
+    }
+
+    visited.add(mId);
+    const improvedA = bestM > bestA;
+    if (improvedA) { bestA = bestM; bestChildA = mId; }
+    vals.A = bestA;
+    steps.push({
+      active: 'A', vals: { ...vals }, visited: new Set(visited), bestEdge: bestChildA, codeLine: 7,
+      msg: L(`<strong>${mId}</strong> returns <strong>${bestM}</strong> to A (MAX). A updates <code>v = max(..., ${bestM}) = ${bestA}</code>.`, `<strong>${mId}</strong> devuelve <strong>${bestM}</strong> a A (MAX). A actualiza <code>v = max(..., ${bestM}) = ${bestA}</code>.`)
+    });
+  }
+
+  visited.add('A');
+  const bestActIdx = minIds.indexOf(bestChildA);
+  steps.push({
+    active: 'A', vals: { ...vals }, visited: new Set(visited), bestEdge: bestChildA, done: true, codeLine: 1,
+    msg: L(`<strong>Done!</strong> Optimal MINIMAX value at A is <strong>${bestA}</strong> → MAX chooses action <code>${edgeActs[bestActIdx]}</code> (to ${bestChildA}).`, `<strong>¡Listo!</strong> El valor MINIMAX óptimo en A es <strong>${bestA}</strong> → MAX elige la acción <code>${edgeActs[bestActIdx]}</code> (hacia ${bestChildA}).`)
+  });
+
+  return steps;
+}
+
+function mmRender() {
+  const st = mmSteps[mmIdx];
+  const svg = document.getElementById('mm-svg');
+  const pos = {
+    A: { x: 320, y: 42 },
+    B: { x: 110, y: 142 },
+    C: { x: 320, y: 142 },
+    D: { x: 530, y: 142 }
+  };
+  for (let i = 0; i < 9; i++) {
+    const grp = Math.floor(i / 3);
+    const sub = i % 3;
+    const cx = [110, 320, 530][grp] + (sub - 1) * 62;
+    pos['L' + i] = { x: cx, y: 245 };
+  }
+
+  let html = '';
+  // Edges A -> B, C, D
+  const minIds = ['B', 'C', 'D'];
+  const acts = ['a1', 'a2', 'a3'];
+  minIds.forEach((m, i) => {
+    const isOpt = st.done && st.bestEdge === m;
+    const stroke = isOpt ? '#34d399' : '#334475';
+    const sw = isOpt ? 3.5 : 2;
+    html += `<line x1="${pos.A.x}" y1="${pos.A.y+22}" x2="${pos[m].x}" y2="${pos[m].y-22}" stroke="${stroke}" stroke-width="${sw}"/>`;
+    const mx = (pos.A.x + pos[m].x) / 2 + (i === 0 ? -16 : i === 2 ? 16 : -14);
+    const my = (pos.A.y + pos[m].y) / 2;
+    html += `<text x="${mx}" y="${my}" fill="${isOpt ? '#34d399' : '#7386b5'}" font-size="12" font-family="monospace" font-weight="700">${acts[i]}</text>`;
+  });
+
+  // Edges MIN -> leaves
+  for (let i = 0; i < 9; i++) {
+    const m = minIds[Math.floor(i / 3)];
+    const lId = 'L' + i;
+    const active = st.active === lId;
+    html += `<line x1="${pos[m].x}" y1="${pos[m].y+20}" x2="${pos[lId].x}" y2="${pos[lId].y-18}" stroke="${active ? '#60a5fa' : '#2a3763'}" stroke-width="${active ? 3 : 1.6}"/>`;
+  }
+
+  // Draw MAX root A (upward triangle)
+  const aVal = mmQuizMode ? '?' : (st.vals.A === null ? '?' : st.vals.A);
+  const aGlow = st.active === 'A' ? 'stroke="#34d399" stroke-width="3"' : 'stroke="#60a5fa" stroke-width="2"';
+  html += `<polygon points="${pos.A.x},${pos.A.y-26} ${pos.A.x-28},${pos.A.y+22} ${pos.A.x+28},${pos.A.y+22}" fill="#172b56" ${aGlow}/>`;
+  html += `<text x="${pos.A.x}" y="${pos.A.y+12}" text-anchor="middle" fill="#fff" font-size="14" font-weight="800" font-family="monospace">${aVal}</text>`;
+  html += `<text x="${pos.A.x+36}" y="${pos.A.y+6}" fill="#60a5fa" font-size="12" font-weight="700">A (MAX)</text>`;
+
+  // Draw MIN nodes B, C, D (downward triangles)
+  minIds.forEach(m => {
+    const v = mmQuizMode ? '?' : (st.vals[m] === null ? '?' : st.vals[m]);
+    const isAct = st.active === m;
+    const isOpt = st.done && st.bestEdge === m;
+    const stroke = isAct ? '#34d399' : isOpt ? '#34d399' : '#fb7185';
+    html += `<polygon points="${pos[m].x-26},${pos[m].y-22} ${pos[m].x+26},${pos[m].y-22} ${pos[m].x},${pos[m].y+24}" fill="#3a1929" stroke="${stroke}" stroke-width="${isAct||isOpt?3:2}"/>`;
+    html += `<text x="${pos[m].x}" y="${pos[m].y-1}" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" font-family="monospace">${v}</text>`;
+    html += `<text x="${pos[m].x+30}" y="${pos[m].y-4}" fill="#fb7185" font-size="11" font-weight="700">${m} (MIN)</text>`;
+  });
+
+  // Draw leaves (clickable to edit!)
+  for (let i = 0; i < 9; i++) {
+    const lId = 'L' + i;
+    const p = pos[lId];
+    const isAct = st.active === lId;
+    const isVis = st.visited.has(lId);
+    const fill = isAct ? '#1d4ed8' : isVis ? '#1c274b' : '#0f162c';
+    const stroke = isAct ? '#34d399' : isVis ? '#60a5fa' : '#334475';
+    html += `<g class="leaf-clickable" onclick="mmEditLeaf(${i})">
+      <rect x="${p.x-22}" y="${p.y-18}" width="44" height="34" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="${isAct?2.5:1.5}"/>
+      <text x="${p.x}" y="${p.y+4}" text-anchor="middle" fill="#fff" font-size="14" font-weight="700" font-family="monospace">${mmLeaves[i]}</text>
+    </g>`;
+  }
+
+  svg.innerHTML = html;
+  document.getElementById('mm-narration').innerHTML = mmQuizMode
+    ? L('✏️ <strong>Practice Mode active:</strong> Enter values for B, C, D, and A above, then click Check Answers!', '✏️ <strong>Modo Práctica activo:</strong> Introduce los valores de B, C, D y A arriba y pulsa Comprobar.')
+    : st.msg;
+  document.getElementById('mm-step-badge').textContent = `${L('Step', 'Paso')} ${mmIdx} / ${mmSteps.length - 1}`;
+
+  document.querySelectorAll('#mm-code .code-line').forEach(line => {
+    line.classList.toggle('hl', !mmQuizMode && Number(line.dataset.ln) === st.codeLine);
+  });
+}
+
+function mmEditLeaf(i) {
+  const val = prompt(L(`Edit leaf #${i + 1} utility value:`, `Editar valor de utilidad de la hoja #${i + 1}:`), mmLeaves[i]);
+  if (val !== null && val.trim() !== '' && !isNaN(Number(val))) {
+    mmLeaves[i] = Number(val);
+    mmSteps = buildMinimaxTrace(mmLeaves);
+    mmIdx = mmSteps.length - 1;
+    mmRender();
+  }
+}
+
+function mmLoadPreset(idx) {
+  mmStopPlay();
+  mmLeaves = mmPresets[idx].slice();
+  mmSteps = buildMinimaxTrace(mmLeaves);
+  mmIdx = 0;
+  document.getElementById('mm-preset-0').classList.toggle('active-pill', idx === 0);
+  document.getElementById('mm-preset-1').classList.toggle('active-pill', idx === 1);
+  mmRender();
+}
+function mmRandomize() {
+  mmStopPlay();
+  mmLeaves = Array.from({ length: 9 }, () => Math.floor(Math.random() * 20) + 1);
+  mmSteps = buildMinimaxTrace(mmLeaves);
+  mmIdx = 0;
+  document.getElementById('mm-preset-0').classList.remove('active-pill');
+  document.getElementById('mm-preset-1').classList.remove('active-pill');
+  mmRender();
+}
+function mmStep(d) {
+  mmStopPlay();
+  mmIdx = Math.max(0, Math.min(mmSteps.length - 1, mmIdx + d));
+  mmRender();
+}
+function mmResetSteps() { mmStopPlay(); mmIdx = 0; mmRender(); }
+function mmJumpEnd() { mmStopPlay(); mmIdx = mmSteps.length - 1; mmRender(); }
+function mmStopPlay() {
+  if (mmTimer) { clearInterval(mmTimer); mmTimer = null; }
+  document.getElementById('mm-play-btn').textContent = L('▶ Play', '▶ Reproducir');
+}
+function mmTogglePlay() {
+  if (mmTimer) { mmStopPlay(); return; }
+  if (mmIdx >= mmSteps.length - 1) mmIdx = 0;
+  document.getElementById('mm-play-btn').textContent = L('⏸ Pause', '⏸ Pausar');
+  mmTimer = setInterval(() => {
+    if (mmIdx < mmSteps.length - 1) { mmIdx++; mmRender(); }
+    else mmStopPlay();
+  }, 900);
+}
+function mmToggleQuiz() {
+  mmQuizMode = !mmQuizMode;
+  document.getElementById('mm-quiz-banner').style.display = mmQuizMode ? 'block' : 'none';
+  document.getElementById('mm-quiz-toggle').classList.toggle('active-pill', mmQuizMode);
+  document.getElementById('mm-quiz-result').textContent = '';
+  mmRender();
+}
+function mmCheckQuiz() {
+  const b = Math.min(mmLeaves[0], mmLeaves[1], mmLeaves[2]);
+  const c = Math.min(mmLeaves[3], mmLeaves[4], mmLeaves[5]);
+  const d = Math.min(mmLeaves[6], mmLeaves[7], mmLeaves[8]);
+  const a = Math.max(b, c, d);
+  const ok = Number(document.getElementById('q-B').value) === b &&
+             Number(document.getElementById('q-C').value) === c &&
+             Number(document.getElementById('q-D').value) === d &&
+             Number(document.getElementById('q-A').value) === a;
+  const res = document.getElementById('mm-quiz-result');
+  if (ok) {
+    res.style.color = '#34d399';
+    res.textContent = L('✓ Spot on! ', '✓ ¡Exacto! ') + 'B=' + b + ', C=' + c + ', D=' + d + ', A=' + a;
+  } else {
+    res.style.color = '#fb7185';
+    res.textContent = L('Not quite — remember B, C, D take the MIN of their leaves, and A takes the MAX!', 'Casi — recuerda que B, C y D toman el MÍNIMO de sus hojas, ¡y A toma el MÁXIMO!');
+  }
+}
+
+/* =========================================================
+   MODULE 2: MAX-N MULTIPLAYER VISUALIZER (SLIDE 19)
+   ========================================================= */
+const maxnLeaves = [
+  [1,2,6], [4,2,3],
+  [6,1,2], [7,1,1],
+  [5,1,1], [1,5,3],
+  [7,1,1], [4,1,4]
+];
+let maxnLevel = 0; // 0=leaves, 1=C solved, 2=B solved, 3=A solved
+
+function pickMaxN(arr, playerIdx) {
+  return arr.reduce((best, cur) => (cur[playerIdx] > best[playerIdx] ? cur : best), arr[0]);
+}
+
+function fmtVec(v, hlIdx = -1) {
+  const cols = ['#60a5fa', '#34d399', '#fbbf24'];
+  return v.map((n, i) => `<tspan fill="${i === hlIdx ? cols[i] : '#e2e8f0'}" font-weight="${i === hlIdx ? '800' : '600'}">${n}</tspan>`).join('<tspan fill="#64748b">,</tspan>');
+}
+
+function maxnRender() {
+  const svg = document.getElementById('maxn-svg');
+  const cNodes = [
+    pickMaxN([maxnLeaves[0], maxnLeaves[1]], 2),
+    pickMaxN([maxnLeaves[2], maxnLeaves[3]], 2),
+    pickMaxN([maxnLeaves[4], maxnLeaves[5]], 2),
+    pickMaxN([maxnLeaves[6], maxnLeaves[7]], 2)
+  ];
+  const bNodes = [
+    pickMaxN([cNodes[0], cNodes[1]], 1),
+    pickMaxN([cNodes[2], cNodes[3]], 1)
+  ];
+  const aNode = pickMaxN([bNodes[0], bNodes[1]], 0);
+
+  const yA = 40, yB = 115, yC = 190, yL = 270;
+  const xA = 380;
+  const xB = [210, 550];
+  const xC = [125, 295, 465, 635];
+  const xL = [82, 168, 252, 338, 422, 508, 592, 678];
+
+  let html = '';
+  // Row labels
+  html += `<text x="16" y="${yA+4}" fill="#60a5fa" font-size="12" font-weight="800">${L('A moves', 'Mueve A')}</text>`;
+  html += `<text x="16" y="${yB+4}" fill="#34d399" font-size="12" font-weight="800">${L('B moves', 'Mueve B')}</text>`;
+  html += `<text x="16" y="${yC+4}" fill="#fbbf24" font-size="12" font-weight="800">${L('C moves', 'Mueve C')}</text>`;
+  html += `<text x="16" y="${yL+4}" fill="#9eb0d8" font-size="11" font-weight="700">${L('Leaves', 'Hojas')}</text>`;
+
+  // Edges A -> B
+  xB.forEach((xb, i) => {
+    const chosen = maxnLevel >= 3 && bNodes[i] === aNode;
+    html += `<line x1="${xA}" y1="${yA+18}" x2="${xb}" y2="${yB-18}" stroke="${chosen ? '#60a5fa' : '#2a3763'}" stroke-width="${chosen?3:1.8}"/>`;
+  });
+  // Edges B -> C
+  xC.forEach((xc, i) => {
+    const bi = Math.floor(i / 2);
+    const chosen = maxnLevel >= 2 && cNodes[i] === bNodes[bi];
+    html += `<line x1="${xB[bi]}" y1="${yB+18}" x2="${xc}" y2="${yC-18}" stroke="${chosen ? '#34d399' : '#2a3763'}" stroke-width="${chosen?3:1.8}"/>`;
+  });
+  // Edges C -> L
+  xL.forEach((xl, i) => {
+    const ci = Math.floor(i / 2);
+    const chosen = maxnLevel >= 1 && maxnLeaves[i] === cNodes[ci];
+    html += `<line x1="${xC[ci]}" y1="${yC+18}" x2="${xl}" y2="${yL-16}" stroke="${chosen ? '#fbbf24' : '#2a3763'}" stroke-width="${chosen?3:1.5}"/>`;
+  });
+
+  function drawNode(x, y, vec, show, borderCol, hlIdx) {
+    html += `<rect x="${x-36}" y="${y-17}" width="72" height="34" rx="8" fill="${show ? '#162244' : '#0f162c'}" stroke="${show ? borderCol : '#2a3763'}" stroke-width="${show?2.2:1.4}"/>`;
+    if (show) {
+      html += `<text x="${x}" y="${y+5}" text-anchor="middle" font-size="12" font-family="monospace">(${fmtVec(vec, hlIdx)})</text>`;
+    } else {
+      html += `<text x="${x}" y="${y+5}" text-anchor="middle" fill="#64748b" font-size="13" font-family="monospace">?</text>`;
+    }
+  }
+
+  drawNode(xA, yA, aNode, maxnLevel >= 3, '#60a5fa', 0);
+  xB.forEach((xb, i) => drawNode(xb, yB, bNodes[i], maxnLevel >= 2, '#34d399', 1));
+  xC.forEach((xc, i) => drawNode(xc, yC, cNodes[i], maxnLevel >= 1, '#fbbf24', 2));
+  xL.forEach((xl, i) => {
+    html += `<rect x="${xl-34}" y="${yL-16}" width="68" height="32" rx="7" fill="#121a35" stroke="#334475" stroke-width="1.4"/>`;
+    html += `<text x="${xl}" y="${yL+4}" text-anchor="middle" font-size="11.5" font-family="monospace">(${fmtVec(maxnLeaves[i], -1)})</text>`;
+  });
+
+  svg.innerHTML = html;
+
+  const msgs = currentLang === 'es' ? [
+    'Los 8 estados terminales tienen vectores de utilidad <code>(U_A, U_B, U_C)</code>. Pulsa <strong>Siguiente nivel</strong> para empezar por el Jugador C.',
+    '<strong>Jugador C</strong> elige el hijo con el mayor <span style="color:var(--chance)">3.er valor</span>: <code>(1,2,<b>6</b>)</code>, <code>(6,1,<b>2</b>)</code>, <code>(1,5,<b>3</b>)</code>, <code>(4,1,<b>4</b>)</code>.',
+    '<strong>Jugador B</strong> elige el hijo con el mayor <span style="color:var(--accent)">2.º valor</span>: <code>(1,<b>2</b>,6)</code> vs <code>(6,<b>1</b>,2)</code> → izquierda; <code>(1,<b>5</b>,3)</code> vs <code>(4,<b>1</b>,4)</code> → izquierda.',
+    '<strong>Jugador A</strong> elige el hijo con el mayor <span style="color:var(--max)">1.er valor</span>: <code>(<b>1</b>,2,6)</code> vs <code>(<b>1</b>,5,3)</code> → empate a 1, ¡elige la primera rama <code>(1,2,6)</code>!'
+  ] : [
+    'All 8 terminal states have utility vectors <code>(U_A, U_B, U_C)</code>. Click <strong>Next Level</strong> to start with Player C.',
+    '<strong>Player C</strong> picks the child with the largest <span style="color:var(--chance)">3rd value</span>: <code>(1,2,<b>6</b>)</code>, <code>(6,1,<b>2</b>)</code>, <code>(1,5,<b>3</b>)</code>, <code>(4,1,<b>4</b>)</code>.',
+    '<strong>Player B</strong> picks the child with the largest <span style="color:var(--accent)">2nd value</span>: <code>(1,<b>2</b>,6)</code> vs <code>(6,<b>1</b>,2)</code> → left; <code>(1,<b>5</b>,3)</code> vs <code>(4,<b>1</b>,4)</code> → left.',
+    '<strong>Player A</strong> picks the child with the largest <span style="color:var(--max)">1st value</span>: <code>(<b>1</b>,2,6)</code> vs <code>(<b>1</b>,5,3)</code> → tie at 1, picks first branch <code>(1,2,6)</code>!'
+  ];
+  const badges = currentLang === 'es'
+    ? ['Nivel 0: Hojas', 'Nivel 1: Jugador C', 'Nivel 2: Jugador B', 'Nivel 3: Jugador A (Fin)']
+    : ['Level 0: Leaves', 'Level 1: Player C', 'Level 2: Player B', 'Level 3: Player A (Done)'];
+  document.getElementById('maxn-narration').innerHTML = msgs[maxnLevel];
+  document.getElementById('maxn-badge').textContent = badges[maxnLevel];
+}
+function maxnStep(d) { maxnLevel = Math.max(0, Math.min(3, maxnLevel + d)); maxnRender(); }
+function maxnReset() { maxnLevel = 0; maxnRender(); }
+function maxnShowAll() { maxnLevel = 3; maxnRender(); }
+
+/* =========================================================
+   MODULE 3: ALPHA-BETA PRUNING VISUALIZER
+   ========================================================= */
+function makeSlide24Tree() {
+  return {
+    id: 'A', type: 'MAX', x: 340, y: 42,
+    children: [
+      { id: 'B', type: 'MIN', edge: 'a1', x: 120, y: 150, children: [
+        { id: 'L0', type: 'LEAF', val: 3, edge: 'b1', x: 58, y: 270 },
+        { id: 'L1', type: 'LEAF', val: 12, edge: 'b2', x: 120, y: 270 },
+        { id: 'L2', type: 'LEAF', val: 8, edge: 'b3', x: 182, y: 270 }
+      ]},
+      { id: 'C', type: 'MIN', edge: 'a2', x: 340, y: 150, children: [
+        { id: 'L3', type: 'LEAF', val: 2, edge: 'c1', x: 278, y: 270 },
+        { id: 'L4', type: 'LEAF', val: 4, edge: 'c2', x: 340, y: 270 },
+        { id: 'L5', type: 'LEAF', val: 6, edge: 'c3', x: 402, y: 270 }
+      ]},
+      { id: 'D', type: 'MIN', edge: 'a3', x: 560, y: 150, children: [
+        { id: 'L6', type: 'LEAF', val: 14, edge: 'd1', x: 498, y: 270 },
+        { id: 'L7', type: 'LEAF', val: 5, edge: 'd2', x: 560, y: 270 },
+        { id: 'L8', type: 'LEAF', val: 2, edge: 'd3', x: 622, y: 270 }
+      ]}
+    ]
+  };
+}
+
+function makeSlide28Tree() {
+  return {
+    id: 'A', type: 'MAX', x: 340, y: 36,
+    children: [
+      { id: 'B', type: 'MIN', edge: 'a1', x: 105, y: 125, children: [
+        { id: 'E', type: 'LEAF', val: 4, edge: 'b1', x: 65, y: 220 },
+        { id: 'F', type: 'LEAF', val: 5, edge: 'b2', x: 145, y: 220 }
+      ]},
+      { id: 'C', type: 'MIN', edge: 'a2', x: 340, y: 125, children: [
+        { id: 'G', type: 'LEAF', val: 6, edge: 'c1', x: 230, y: 220 },
+        { id: 'H', type: 'MAX', edge: 'c2', x: 340, y: 220, children: [
+          { id: 'H1', type: 'LEAF', val: 3, edge: 'h1', x: 305, y: 306 },
+          { id: 'H2', type: 'LEAF', val: 4, edge: 'h2', x: 375, y: 306 }
+        ]},
+        { id: 'I', type: 'MAX', edge: 'c3', x: 455, y: 220, children: [
+          { id: 'I1', type: 'LEAF', val: 7, edge: 'i1', x: 425, y: 306 },
+          { id: 'I2', type: 'LEAF', val: 9, edge: 'i2', x: 490, y: 306 }
+        ]}
+      ]},
+      { id: 'D', type: 'MIN', edge: 'a3', x: 585, y: 125, children: [
+        { id: 'J', type: 'LEAF', val: 3, edge: 'd1', x: 550, y: 220 },
+        { id: 'K', type: 'LEAF', val: 8, edge: 'd2', x: 625, y: 220 }
+      ]}
+    ]
+  };
+}
+
+function makeOrderingTree(best) {
+  // Same 9 values, reordered to show worst vs best pruning
+  const groups = best
+    ? [[8, 12, 14], [2, 5, 6], [2, 3, 4]] // MAX's best branch first, MIN's worst first -> prunes tons!
+    : [[2, 4, 6], [3, 8, 12], [5, 14, 2]]; // Increasing order -> minimal pruning
+  return {
+    id: 'A', type: 'MAX', x: 340, y: 42,
+    children: groups.map((g, gi) => ({
+      id: ['B','C','D'][gi], type: 'MIN', edge: 'a'+(gi+1), x: [120, 340, 560][gi], y: 150,
+      children: g.map((v, li) => ({
+        id: `L${gi*3+li}`, type: 'LEAF', val: v, edge: ['b','c','d'][gi]+(li+1),
+        x: [120, 340, 560][gi] + (li - 1) * 62, y: 270
+      }))
+    }))
+  };
+}
+
+let abTree = makeSlide24Tree();
+let abSteps = [];
+let abIdx = 0;
+let abTimer = null;
+
+function fmtBound(x) {
+  if (x === Infinity) return '+∞';
+  if (x === -Infinity) return '-∞';
+  return String(x);
+}
+
+function collectLeafIds(node, out = []) {
+  if (node.type === 'LEAF') out.push(node.id);
+  else node.children.forEach(c => collectLeafIds(c, out));
+  return out;
+}
+function collectAllIds(node, out = []) {
+  out.push(node.id);
+  if (node.children) node.children.forEach(c => collectAllIds(c, out));
+  return out;
+}
+
+function buildABTrace(root) {
+  const steps = [];
+  const state = {}; // id -> { v, a, b }
+  const visited = new Set();
+  const pruned = new Set();
+  const evalLeaves = new Set();
+  const prunedLeaves = new Set();
+
+  function snap(active, codeLine, isPrune, msg) {
+    const stateCopy = {};
+    for (const k in state) stateCopy[k] = { ...state[k] };
+    steps.push({
+      active, codeLine, isPrune, msg,
+      state: stateCopy,
+      visited: new Set(visited),
+      pruned: new Set(pruned),
+      evalCount: evalLeaves.size,
+      prunedCount: prunedLeaves.size
+    });
+  }
+
+  function markPruned(node) {
+    collectAllIds(node).forEach(id => pruned.add(id));
+    collectLeafIds(node).forEach(id => prunedLeaves.add(id));
+  }
+
+  function abRec(node, alpha, beta) {
+    visited.add(node.id);
+    if (node.type === 'LEAF') {
+      evalLeaves.add(node.id);
+      state[node.id] = { v: node.val, a: alpha, b: beta };
+      snap(node.id, 1, false, L(`Leaf <strong>${node.id}</strong> returns utility <strong>${node.val}</strong>.`, `La hoja <strong>${node.id}</strong> devuelve utilidad <strong>${node.val}</strong>.`));
+      return node.val;
+    }
+
+    const isMax = node.type === 'MAX';
+    let v = isMax ? -Infinity : Infinity;
+    state[node.id] = { v: null, a: alpha, b: beta };
+    snap(node.id, isMax ? 0 : 9, false,
+      L(`Enter <strong>${node.id} (${node.type})</strong> with <code>(α=${fmtBound(alpha)}, β=${fmtBound(beta)})</code>.`,
+        `Entramos en <strong>${node.id} (${node.type})</strong> con <code>(α=${fmtBound(alpha)}, β=${fmtBound(beta)})</code>.`));
+
+    for (let i = 0; i < node.children.length; i++) {
+      const child = node.children[i];
+      const cv = abRec(child, alpha, beta);
+      v = isMax ? Math.max(v, cv) : Math.min(v, cv);
+      state[node.id].v = v;
+
+      if (isMax) {
+        if (v >= beta) {
+          const rest = node.children.slice(i + 1);
+          if (rest.length > 0) {
+            rest.forEach(r => markPruned(r));
+            snap(node.id, 5, true,
+              L(`✂️ <strong>β-PRUNE at ${node.id} (MAX)!</strong> Found <code>v = ${v} ≥ β (${fmtBound(beta)})</code>. MIN above will never pick this branch—skip remaining children!`,
+                `✂️ <strong>¡PODA β en ${node.id} (MAX)!</strong> Encontrado <code>v = ${v} ≥ β (${fmtBound(beta)})</code>. MIN arriba nunca elegirá esta rama: ¡descartamos los hijos restantes!`));
+          }
+          return v;
+        }
+        alpha = Math.max(alpha, v);
+        state[node.id].a = alpha;
+        snap(node.id, 6, false,
+          L(`Back at <strong>${node.id} (MAX)</strong>: <code>v = ${v}</code>, update <code>α = ${fmtBound(alpha)}</code>.`,
+            `De vuelta en <strong>${node.id} (MAX)</strong>: <code>v = ${v}</code>, actualizamos <code>α = ${fmtBound(alpha)}</code>.`));
+      } else {
+        if (v <= alpha) {
+          const rest = node.children.slice(i + 1);
+          if (rest.length > 0) {
+            rest.forEach(r => markPruned(r));
+            snap(node.id, 14, true,
+              L(`✂️ <strong>α-PRUNE at ${node.id} (MIN)!</strong> Found <code>v = ${v} ≤ α (${fmtBound(alpha)})</code>. MAX above already guarantees ${fmtBound(alpha)}—skip remaining children!`,
+                `✂️ <strong>¡PODA α en ${node.id} (MIN)!</strong> Encontrado <code>v = ${v} ≤ α (${fmtBound(alpha)})</code>. MAX arriba ya garantiza ${fmtBound(alpha)}: ¡descartamos los hijos restantes!`));
+          }
+          return v;
+        }
+        beta = Math.min(beta, v);
+        state[node.id].b = beta;
+        snap(node.id, 15, false,
+          L(`Back at <strong>${node.id} (MIN)</strong>: <code>v = ${v}</code>, update <code>β = ${fmtBound(beta)}</code>.`,
+            `De vuelta en <strong>${node.id} (MIN)</strong>: <code>v = ${v}</code>, actualizamos <code>β = ${fmtBound(beta)}</code>.`));
+      }
+    }
+    return v;
+  }
+
+  const finalVal = abRec(root, -Infinity, Infinity);
+  snap(root.id, 7, false, L(
+    `<strong>Finished!</strong> Optimal root value = <strong>${finalVal}</strong>. Evaluated <strong>${evalLeaves.size}</strong> leaves and pruned <strong>${prunedLeaves.size}</strong> leaves!`,
+    `<strong>¡Terminado!</strong> Valor óptimo en la raíz = <strong>${finalVal}</strong>. Evaluadas <strong>${evalLeaves.size}</strong> hojas y podadas <strong>${prunedLeaves.size}</strong> hojas.`
+  ));
+  return steps;
+}
+
+function abRender() {
+  const st = abSteps[abIdx];
+  const svg = document.getElementById('ab-svg');
+  let html = '';
+
+  function drawEdges(node) {
+    if (!node.children) return;
+    node.children.forEach(c => {
+      const isPruned = st.pruned.has(c.id);
+      const isAct = st.active === c.id;
+      const stroke = isPruned ? '#475569' : isAct ? '#34d399' : '#334475';
+      const dash = isPruned ? 'stroke-dasharray="5,5"' : '';
+      html += `<line x1="${node.x}" y1="${node.y+20}" x2="${c.x}" y2="${c.y-18}" stroke="${stroke}" stroke-width="${isAct?3:1.8}" ${dash}/>`;
+      if (isPruned) {
+        const mx = (node.x + c.x) / 2, my = (node.y + c.y) / 2;
+        html += `<text x="${mx}" y="${my+4}" text-anchor="middle" fill="#fb7185" font-size="14" font-weight="800">✂</text>`;
+      }
+      drawEdges(c);
+    });
+  }
+
+  function drawNodes(node) {
+    const info = st.state[node.id];
+    const isPruned = st.pruned.has(node.id);
+    const isAct = st.active === node.id;
+
+    if (node.type === 'LEAF') {
+      const fill = isPruned ? '#0c101d' : isAct ? '#1d4ed8' : info ? '#1c274b' : '#0f162c';
+      const stroke = isPruned ? '#475569' : isAct ? '#34d399' : info ? '#60a5fa' : '#334475';
+      const dash = isPruned ? 'stroke-dasharray="4,3"' : '';
+      html += `<rect x="${node.x-20}" y="${node.y-16}" width="40" height="32" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="${isAct?2.5:1.5}" ${dash}/>`;
+      html += `<text x="${node.x}" y="${node.y+5}" text-anchor="middle" fill="${isPruned ? '#64748b' : '#fff'}" font-size="13" font-weight="700" font-family="monospace">${node.val}</text>`;
+      if (isPruned) {
+        html += `<line x1="${node.x-16}" y1="${node.y+12}" x2="${node.x+16}" y2="${node.y-12}" stroke="#fb7185" stroke-width="2"/>`;
+      }
+    } else if (node.type === 'MAX') {
+      const fill = isPruned ? '#0c101d' : '#172b56';
+      const stroke = isPruned ? '#475569' : isAct ? '#34d399' : '#60a5fa';
+      html += `<polygon points="${node.x},${node.y-22} ${node.x-24},${node.y+19} ${node.x+24},${node.y+19}" fill="${fill}" stroke="${stroke}" stroke-width="${isAct?3:2}"/>`;
+      const vTxt = info && info.v !== null ? info.v : '?';
+      html += `<text x="${node.x}" y="${node.y+11}" text-anchor="middle" fill="${isPruned?'#64748b':'#fff'}" font-size="12.5" font-weight="800" font-family="monospace">${vTxt}</text>`;
+      if (info && !isPruned) {
+        html += `<text x="${node.x+28}" y="${node.y-2}" fill="#93c5fd" font-size="10.5" font-family="monospace">(${fmtBound(info.a)},${fmtBound(info.b)})</text>`;
+      }
+      html += `<text x="${node.x-30}" y="${node.y+6}" text-anchor="end" fill="#60a5fa" font-size="11" font-weight="700">${node.id}</text>`;
+    } else {
+      const fill = isPruned ? '#0c101d' : '#3a1929';
+      const stroke = isPruned ? '#475569' : isAct ? '#34d399' : '#fb7185';
+      html += `<polygon points="${node.x-24},${node.y-19} ${node.x+24},${node.y-19} ${node.x},${node.y+22}" fill="${fill}" stroke="${stroke}" stroke-width="${isAct?3:2}"/>`;
+      const vTxt = info && info.v !== null ? info.v : '?';
+      html += `<text x="${node.x}" y="${node.y}" text-anchor="middle" fill="${isPruned?'#64748b':'#fff'}" font-size="12.5" font-weight="800" font-family="monospace">${vTxt}</text>`;
+      if (info && !isPruned) {
+        html += `<text x="${node.x+27}" y="${node.y-2}" fill="#fda4af" font-size="10.5" font-family="monospace">(${fmtBound(info.a)},${fmtBound(info.b)})</text>`;
+      }
+      html += `<text x="${node.x-28}" y="${node.y+2}" text-anchor="end" fill="#fb7185" font-size="11" font-weight="700">${node.id}</text>`;
+    }
+
+    if (node.children) node.children.forEach(drawNodes);
+  }
+
+  drawEdges(abTree);
+  drawNodes(abTree);
+  svg.innerHTML = html;
+
+  document.getElementById('ab-narration').innerHTML = st.msg;
+  document.getElementById('ab-step-badge').textContent = `${L('Step', 'Paso')} ${abIdx} / ${abSteps.length - 1}`;
+  const totalLeaves = collectLeafIds(abTree).length;
+  document.getElementById('ab-stat-eval').textContent = st.evalCount;
+  document.getElementById('ab-stat-pruned').textContent = st.prunedCount;
+  document.getElementById('ab-stat-pct').textContent = Math.round((st.prunedCount / totalLeaves) * 100) + '%';
+
+  document.querySelectorAll('#ab-code .code-line').forEach(line => {
+    const ln = Number(line.dataset.ln);
+    line.classList.toggle('hl', ln === st.codeLine && !st.isPrune);
+    line.classList.toggle('hl-prune', ln === st.codeLine && st.isPrune);
+  });
+}
+
+function abLoadPreset(idx) {
+  abStopPlay();
+  if (idx === 0) abTree = makeSlide24Tree();
+  else if (idx === 1) abTree = makeSlide28Tree();
+  else if (idx === 2) abTree = makeOrderingTree(false);
+  else abTree = makeOrderingTree(true);
+  [0,1,2,3].forEach(i => document.getElementById('ab-p' + i).classList.toggle('active-pill', i === idx));
+  abSteps = buildABTrace(abTree);
+  abIdx = 0;
+  abRender();
+}
+function abStep(d) { abStopPlay(); abIdx = Math.max(0, Math.min(abSteps.length - 1, abIdx + d)); abRender(); }
+function abResetSteps() { abStopPlay(); abIdx = 0; abRender(); }
+function abJumpEnd() { abStopPlay(); abIdx = abSteps.length - 1; abRender(); }
+function abStopPlay() {
+  if (abTimer) { clearInterval(abTimer); abTimer = null; }
+  document.getElementById('ab-play-btn').textContent = L('▶ Play', '▶ Reproducir');
+}
+function abTogglePlay() {
+  if (abTimer) { abStopPlay(); return; }
+  if (abIdx >= abSteps.length - 1) abIdx = 0;
+  document.getElementById('ab-play-btn').textContent = L('⏸ Pause', '⏸ Pausar');
+  abTimer = setInterval(() => {
+    if (abIdx < abSteps.length - 1) { abIdx++; abRender(); }
+    else abStopPlay();
+  }, 850);
+}
+
+function fmtBig(n) {
+  if (n >= 1e9) return n.toExponential(2);
+  return Math.round(n).toLocaleString();
+}
+function updateComplexity() {
+  const b = Number(document.getElementById('cx-b').value);
+  const m = Number(document.getElementById('cx-m').value);
+  document.getElementById('cx-b-val').textContent = b;
+  document.getElementById('cx-m-val').textContent = m;
+  document.getElementById('cx-mm').textContent = fmtBig(Math.pow(b, m));
+  document.getElementById('cx-rand').textContent = fmtBig(Math.pow(b, (3 * m) / 4));
+  document.getElementById('cx-best').textContent = fmtBig(Math.pow(b, m / 2));
+}
+
+/* =========================================================
+   MODULE 4: H-MINIMAX & HORIZON EFFECT
+   ========================================================= */
+function updateEval() {
+  const wp = Number(document.getElementById('w-pawn').value);
+  const wr = Number(document.getElementById('w-rook').value);
+  const wb = Number(document.getElementById('w-bish').value);
+  const wk = Number(document.getElementById('w-king').value);
+  const nonlin = document.getElementById('w-nonlin').checked;
+
+  document.getElementById('w-pawn-v').textContent = wp.toFixed(1);
+  document.getElementById('w-rook-v').textContent = wr.toFixed(1);
+  document.getElementById('w-bish-v').textContent = wb.toFixed(1);
+  document.getElementById('w-king-v').textContent = wk.toFixed(1);
+
+  const evalA = 2 * wp + 1 * wr + 0 * wb - 2 * wk;
+  const evalB = 1 * wp + 0 * wr + 2 * wb + 3 * wk + (nonlin ? 2.5 : 0);
+
+  document.getElementById('eval-a').textContent = evalA.toFixed(1);
+  document.getElementById('eval-b').textContent = evalB.toFixed(1);
+
+  const verd = document.getElementById('eval-verdict');
+  if (evalA > evalB) {
+    verd.innerHTML = L(
+      `AI prefers <strong>Position A</strong> (${evalA.toFixed(1)} vs ${evalB.toFixed(1)}) — material outweighs positional safety with these weights.`,
+      `La IA prefiere la <strong>Posición A</strong> (${evalA.toFixed(1)} frente a ${evalB.toFixed(1)}): con estos pesos, el material pesa más que la seguridad.`
+    );
+  } else if (evalB > evalA) {
+    verd.innerHTML = L(
+      `AI prefers <strong>Position B</strong> (${evalB.toFixed(1)} vs ${evalA.toFixed(1)}) — king safety &amp; bishops dominate!`,
+      `La IA prefiere la <strong>Posición B</strong> (${evalB.toFixed(1)} frente a ${evalA.toFixed(1)}): ¡la seguridad del rey y los alfiles dominan!`
+    );
+  } else {
+    verd.innerHTML = L(`Exact tie (${evalA.toFixed(1)} vs ${evalB.toFixed(1)})!`, `¡Empate exacto (${evalA.toFixed(1)} frente a ${evalB.toFixed(1)})!`);
+  }
+}
+
+function renderHorizon() {
+  const d = Number(document.getElementById('hz-depth').value);
+  document.getElementById('hz-depth-val').textContent = d;
+  const svg = document.getElementById('hz-svg');
+
+  // Two branches: Safe (+1 at all depths) vs Greedy Trap (+4 at d=1, +3 at d=2, -9 at d=3, -10 at d=4)
+  const safeVals = [0, 1, 1, 1, 1];
+  const trapVals = [0, 4, 3, -9, -10];
+  const labels = currentLang === 'es'
+    ? ['Raíz', 'Nivel 1 (MAX)', 'Nivel 2 (MIN)', 'Nivel 3 (MAX)', 'Nivel 4 (MIN)']
+    : ['Root', 'Ply 1 (MAX)', 'Ply 2 (MIN)', 'Ply 3 (MAX)', 'Ply 4 (MIN)'];
+  const xs = [70, 210, 350, 490, 620];
+
+  let html = '';
+  // Cutoff vertical line
+  const cutX = xs[d] + 34;
+  html += `<line x1="${cutX}" y1="14" x2="${cutX}" y2="236" stroke="#fbbf24" stroke-width="2.5" stroke-dasharray="6,4"/>`;
+  html += `<text x="${Math.min(cutX, 580)}" y="18" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="800">${L('HORIZON', 'HORIZONTE')} (d=${d})</text>`;
+
+  // Depth column headers
+  xs.forEach((x, i) => {
+    html += `<text x="${x}" y="242" text-anchor="middle" fill="${i <= d ? '#9eb0d8' : '#475569'}" font-size="11" font-family="monospace">${labels[i]}</text>`;
+  });
+
+  // Safe branch (y=75)
+  for (let i = 0; i < 4; i++) {
+    const visible = i + 1 <= d;
+    html += `<line x1="${xs[i]}" y1="${i===0?135:75}" x2="${xs[i+1]}" y2="75" stroke="${visible ? '#34d399' : '#2a3763'}" stroke-width="${visible?2.5:1.5}" ${visible?'':'stroke-dasharray="4,4"'}/>`;
+  }
+  // Trap branch (y=185)
+  for (let i = 0; i < 4; i++) {
+    const visible = i + 1 <= d;
+    html += `<line x1="${xs[i]}" y1="${i===0?135:185}" x2="${xs[i+1]}" y2="185" stroke="${visible ? '#fb7185' : '#2a3763'}" stroke-width="${visible?2.5:1.5}" ${visible?'':'stroke-dasharray="4,4"'}/>`;
+  }
+
+  // Root
+  html += `<circle cx="${xs[0]}" cy="135" r="20" fill="#172b56" stroke="#60a5fa" stroke-width="2.5"/>`;
+  html += `<text x="${xs[0]}" y="139" text-anchor="middle" fill="#fff" font-size="11" font-weight="800">MAX</text>`;
+
+  // Nodes along Safe & Trap
+  for (let i = 1; i <= 4; i++) {
+    const vis = i <= d;
+    // Safe
+    html += `<rect x="${xs[i]-28}" y="57" width="56" height="36" rx="8" fill="${vis ? '#132a2e' : '#0f162c'}" stroke="${vis ? '#34d399' : '#334475'}" stroke-width="${i===d?2.5:1.5}"/>`;
+    html += `<text x="${xs[i]}" y="79" text-anchor="middle" fill="${vis ? '#fff' : '#475569'}" font-size="12" font-weight="700" font-family="monospace">${vis ? '+'+safeVals[i] : '???'}</text>`;
+    // Trap
+    const bad = trapVals[i] < 0;
+    html += `<rect x="${xs[i]-28}" y="167" width="56" height="36" rx="8" fill="${vis ? (bad ? '#3a1622' : '#1c274b') : '#0f162c'}" stroke="${vis ? (bad ? '#fb7185' : '#60a5fa') : '#334475'}" stroke-width="${i===d?2.5:1.5}"/>`;
+    html += `<text x="${xs[i]}" y="189" text-anchor="middle" fill="${vis ? '#fff' : '#475569'}" font-size="12" font-weight="700" font-family="monospace">${vis ? (trapVals[i]>0?'+':'')+trapVals[i] : '???'}</text>`;
+  }
+
+  html += `<text x="145" y="65" fill="#34d399" font-size="11" font-weight="700">${L('Solid Move', 'Jugada sólida')}</text>`;
+  html += `<text x="145" y="210" fill="#fb7185" font-size="11" font-weight="700">${L('Greedy Capture', 'Captura codiciosa')}</text>`;
+  svg.innerHTML = html;
+
+  const nar = document.getElementById('hz-narration');
+  if (d <= 2) {
+    nar.innerHTML = L(
+      `⚠️ <strong>Fooled by the Horizon Effect!</strong> At depth <code>d = ${d}</code>, Greedy Capture looks like <strong>+${trapVals[d]}</strong> vs Solid Move <strong>+1</strong>. The AI cannot see the <strong>-9</strong> disaster waiting at Ply 3!`,
+      `⚠️ <strong>¡Engañado por el Efecto Horizonte!</strong> En profundidad <code>d = ${d}</code>, la Captura codiciosa parece valer <strong>+${trapVals[d]}</strong> frente a la Jugada sólida <strong>+1</strong>. ¡La IA no ve el desastre de <strong>-9</strong> que espera en el Nivel 3!`
+    );
+  } else {
+    nar.innerHTML = L(
+      `✅ <strong>Trap Detected!</strong> At depth <code>d = ${d}</code>, the AI sees past the horizon (<strong>${trapVals[d]}</strong>) and wisely chooses the Solid Move (<strong>+1</strong>).`,
+      `✅ <strong>¡Trampa detectada!</strong> En profundidad <code>d = ${d}</code>, la IA ve más allá del horizonte (<strong>${trapVals[d]}</strong>) y elige sabiamente la Jugada sólida (<strong>+1</strong>).`
+    );
+  }
+}
+
+/* =========================================================
+   MODULE 5: EXPECTIMINIMAX & SCALE SENSITIVITY
+   ========================================================= */
+function renderExpecti() {
+  const p = Number(document.getElementById('ex-p').value);
+  const q = +(1 - p).toFixed(2);
+  document.getElementById('ex-p-val').textContent = p.toFixed(2);
+
+  // Left branch: Safe chance (p -> 5, 1-p -> 3)
+  // Right branch: Risky chance (p -> 10, 1-p -> -2)
+  const evLeft = +(p * 5 + q * 3).toFixed(2);
+  const evRight = +(p * 10 + q * (-2)).toFixed(2);
+  const best = Math.max(evLeft, evRight);
+  const pickRight = evRight > evLeft;
+
+  const svg = document.getElementById('ex-svg');
+  let html = '';
+
+  // Edges
+  html += `<line x1="340" y1="58" x2="180" y2="122" stroke="${!pickRight ? '#34d399' : '#334475'}" stroke-width="${!pickRight?3.5:2}"/>`;
+  html += `<line x1="340" y1="58" x2="500" y2="122" stroke="${pickRight ? '#34d399' : '#334475'}" stroke-width="${pickRight?3.5:2}"/>`;
+
+  // Chance -> leaves
+  const pairs = [
+    { cx: 180, lx: 110, rx: 250, lv: 5, rv: 3 },
+    { cx: 500, lx: 430, rx: 570, lv: 10, rv: -2 }
+  ];
+  pairs.forEach(pr => {
+    html += `<line x1="${pr.cx}" y1="164" x2="${pr.lx}" y2="225" stroke="#fbbf24" stroke-width="1.8"/>`;
+    html += `<line x1="${pr.cx}" y1="164" x2="${pr.rx}" y2="225" stroke="#fbbf24" stroke-width="1.8"/>`;
+    html += `<text x="${(pr.cx+pr.lx)/2 - 18}" y="200" fill="#fbbf24" font-size="11.5" font-family="monospace">p=${p.toFixed(2)}</text>`;
+    html += `<text x="${(pr.cx+pr.rx)/2 + 18}" y="200" fill="#fbbf24" font-size="11.5" font-family="monospace">1-p=${q.toFixed(2)}</text>`;
+  });
+
+  // MAX Root
+  html += `<polygon points="340,14 310,60 370,60" fill="#172b56" stroke="#60a5fa" stroke-width="2.5"/>`;
+  html += `<text x="340" y="50" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" font-family="monospace">${best}</text>`;
+  html += `<text x="380" y="42" fill="#60a5fa" font-size="12" font-weight="700">MAX</text>`;
+
+  // CHANCE Nodes (circles)
+  [{ x: 180, ev: evLeft, lbl: L('Safe Move', 'Jugada Segura') }, { x: 500, ev: evRight, lbl: L('Risky Move', 'Jugada Arriesgada') }].forEach((n, idx) => {
+    const win = (idx === 1) === pickRight;
+    html += `<circle cx="${n.x}" cy="142" r="24" fill="#3a2d12" stroke="${win ? '#34d399' : '#fbbf24'}" stroke-width="${win?3:2}"/>`;
+    html += `<text x="${n.x}" y="147" text-anchor="middle" fill="#fff" font-size="12.5" font-weight="800" font-family="monospace">${n.ev}</text>`;
+    html += `<text x="${n.x}" y="110" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="700">${n.lbl} (${L('CHANCE', 'AZAR')})</text>`;
+  });
+
+  // Leaves
+  [
+    { x: 110, v: 5 }, { x: 250, v: 3 },
+    { x: 430, v: 10 }, { x: 570, v: -2 }
+  ].forEach(l => {
+    html += `<rect x="${l.x-24}" y="226" width="48" height="34" rx="8" fill="#162244" stroke="#60a5fa" stroke-width="1.6"/>`;
+    html += `<text x="${l.x}" y="248" text-anchor="middle" fill="#fff" font-size="14" font-weight="700" font-family="monospace">${l.v}</text>`;
+  });
+
+  svg.innerHTML = html;
+  document.getElementById('ex-narration').innerHTML = L(
+    `Safe EV = <code>${p.toFixed(2)}×5 + ${q.toFixed(2)}×3 = <b>${evLeft}</b></code> &nbsp;|&nbsp; Risky EV = <code>${p.toFixed(2)}×10 + ${q.toFixed(2)}×(-2) = <b>${evRight}</b></code> → MAX chooses <strong>${pickRight ? 'Risky Move' : 'Safe Move'}</strong>.`,
+    `VE Segura = <code>${p.toFixed(2)}×5 + ${q.toFixed(2)}×3 = <b>${evLeft}</b></code> &nbsp;|&nbsp; VE Arriesgada = <code>${p.toFixed(2)}×10 + ${q.toFixed(2)}×(-2) = <b>${evRight}</b></code> → MAX elige <strong>${pickRight ? 'Jugada Arriesgada' : 'Jugada Segura'}</strong>.`
+  );
+}
+
+function setScaleMode(mode) {
+  currentScaleMode = mode;
+  [0,1,2,3].forEach(i => document.getElementById('sc-' + i).classList.toggle('active-pill', i === mode));
+  const f = mode === 0 ? (x => x)
+          : mode === 1 ? (x => 2 * x + 10)
+          : mode === 2 ? (x => x * x)
+          : (x => Math.sqrt(x));
+
+  // Safe = 55 guaranteed; Risky = 50% of 100, 50% of 0 (true EV = 50 < 55, so Safe is truly better!)
+  const safeVal = f(55);
+  const rHigh = f(100), rLow = f(0);
+  const riskyEV = 0.5 * rHigh + 0.5 * rLow;
+  const flipped = riskyEV > safeVal;
+
+  document.getElementById('sc-safe-box').innerHTML =
+    `<span class="badge accent">${L('Move A: Guaranteed 55', 'Jugada A: 55 garantizados')}</span>
+     <p style="margin:8px 0 4px;">${L('Transformed value:', 'Valor transformado:')} <code>f(55) = <b>${safeVal.toFixed(2)}</b></code></p>`;
+
+  document.getElementById('sc-risky-box').innerHTML =
+    `<span class="badge chance">${L('Move B: 50% of 100, 50% of 0', 'Jugada B: 50% de 100, 50% de 0')}</span>
+     <p style="margin:8px 0 4px;">${L('Expected value:', 'Valor esperado:')} <code>0.5×${rHigh.toFixed(1)} + 0.5×${rLow.toFixed(1)} = <b>${riskyEV.toFixed(2)}</b></code></p>`;
+
+  const v = document.getElementById('sc-verdict');
+  v.className = 'callout ' + (flipped ? 'danger' : 'good');
+  if (mode === 0) {
+    v.innerHTML = L(
+      `<strong>Baseline:</strong> Safe Move (<code>55</code>) beats Risky Move (<code>50</code>).`,
+      `<strong>Base:</strong> La Jugada Segura (<code>55</code>) supera a la Arriesgada (<code>50</code>).`
+    );
+  } else if (mode === 1) {
+    v.innerHTML = L(
+      `<strong>✓ Linear transform preserves the optimal move!</strong> Safe (<code>${safeVal.toFixed(1)}</code>) still beats Risky (<code>${riskyEV.toFixed(1)}</code>).`,
+      `<strong>✓ ¡La transformación lineal conserva la jugada óptima!</strong> Segura (<code>${safeVal.toFixed(1)}</code>) sigue ganando a Arriesgada (<code>${riskyEV.toFixed(1)}</code>).`
+    );
+  } else if (mode === 2) {
+    v.innerHTML = L(
+      `<strong>✗ Decision FLIPPED by x²!</strong> Risky now scores <code>${riskyEV.toFixed(1)}</code> &gt; Safe <code>${safeVal.toFixed(1)}</code>. Squaring made the AI irrationally risk-seeking!`,
+      `<strong>✗ ¡x² INVIERTE la decisión!</strong> Ahora Arriesgada puntúa <code>${riskyEV.toFixed(1)}</code> &gt; Segura <code>${safeVal.toFixed(1)}</code>. Elevar al cuadrado volvió a la IA irracionalmente temeraria.`
+    );
+  } else {
+    v.innerHTML = L(
+      `<strong>Notice √x distorts relative gaps!</strong> Safe (<code>${safeVal.toFixed(2)}</code>) vs Risky (<code>${riskyEV.toFixed(2)}</code>) — a concave transform makes the AI overly risk-averse (try if Safe were 45 instead of 55: √45=6.7 &gt; 0.5·√100=5.0, flipping the true optimum!).`,
+      `<strong>¡Fíjate en cómo √x distorsiona las proporciones!</strong> Segura (<code>${safeVal.toFixed(2)}</code>) vs Arriesgada (<code>${riskyEV.toFixed(2)}</code>): una transformación cóncava hace a la IA excesivamente conservadora (si Segura fuese 45 en vez de 55: √45=6.7 &gt; 0.5·√100=5.0, invirtiendo el óptimo real).`
+    );
+  }
+}
+
+/* =========================================================
+   MODULE 6: MONTE CARLO TREE SEARCH (MCTS)
+   ========================================================= */
+// Tree structure: Root A -> B (C, E), D (F, G)
+// True hidden reward distributions for live rollouts
+const mctsTemplate = () => ({
+  A: { id: 'A', parent: null, children: ['B', 'D'], total: 0, visits: 0, x: 350, y: 46, expanded: true },
+  B: { id: 'B', parent: 'A', children: ['C', 'E'], total: 0, visits: 0, x: 200, y: 150, expanded: false, mean: 6.5 },
+  D: { id: 'D', parent: 'A', children: ['F', 'G'], total: 0, visits: 0, x: 500, y: 150, expanded: false, mean: 3.5 },
+  C: { id: 'C', parent: 'B', children: [], total: 0, visits: 0, x: 120, y: 260, expanded: false, mean: 7.2 },
+  E: { id: 'E', parent: 'B', children: [], total: 0, visits: 0, x: 280, y: 260, expanded: false, mean: 5.0 },
+  F: { id: 'F', parent: 'D', children: [], total: 0, visits: 0, x: 420, y: 260, expanded: false, mean: 3.0 },
+  G: { id: 'G', parent: 'D', children: [], total: 0, visits: 0, x: 580, y: 260, expanded: false, mean: 4.2 }
+});
+
+let mctsNodes = mctsTemplate();
+let mctsIters = 0;
+let mctsLastPath = [];
+let mctsLastMsg = 'Click <strong>+1 Iteration</strong> or <strong>Load Slide 48 Exact Steps</strong> to watch MCTS run!';
+
+function mctsUCB(nId) {
+  const n = mctsNodes[nId];
+  if (!n.parent) return null;
+  const p = mctsNodes[n.parent];
+  const c = Number(document.getElementById('mcts-c').value);
+  if (n.visits === 0) return Infinity;
+  const avg = n.total / n.visits;
+  const explore = c * Math.sqrt(Math.log(Math.max(1, p.visits)) / n.visits);
+  return avg + explore;
+}
+
+function mctsRunOne() {
+  // 1. Selection & Expansion
+  let cur = 'A';
+  const path = ['A'];
+  while (true) {
+    const node = mctsNodes[cur];
+    if (node.children.length === 0) break;
+    // Check for unexpanded child
+    const unexp = node.children.find(cid => !mctsNodes[cid].expanded);
+    if (unexp) {
+      mctsNodes[unexp].expanded = true;
+      path.push(unexp);
+      cur = unexp;
+      break;
+    }
+    // Otherwise pick best UCB1 child
+    let bestC = node.children[0];
+    let bestScore = -Infinity;
+    for (const cid of node.children) {
+      const s = mctsUCB(cid);
+      if (s > bestScore) { bestScore = s; bestC = cid; }
+    }
+    path.push(bestC);
+    cur = bestC;
+  }
+
+  // 3. Simulation (noisy rollout around node's true mean, rounded to integer 1..10)
+  const leaf = mctsNodes[cur];
+  const noise = (Math.random() - 0.5) * 4;
+  const reward = Math.max(1, Math.min(10, Math.round((leaf.mean || 5) + noise)));
+
+  // 4. Backpropagation
+  for (const id of path) {
+    mctsNodes[id].total += reward;
+    mctsNodes[id].visits += 1;
+  }
+  mctsIters++;
+  mctsLastPath = path;
+  mctsLastMsg = L(
+    `<strong>Iteration ${mctsIters}:</strong> Selected/Expanded path <code>${path.join(' → ')}</code> → Rollout returned <strong>${reward}</strong> → Backpropagated up to A.`,
+    `<strong>Iteración ${mctsIters}:</strong> Camino seleccionado/expandido <code>${path.join(' → ')}</code> → La simulación devolvió <strong>${reward}</strong> → Retropropagado hasta A.`
+  );
+  mctsRender();
+}
+
+function mctsRunMany(k) {
+  for (let i = 0; i < k; i++) mctsRunOne();
+}
+
+function mctsLoadSlide48() {
+  mctsNodes = mctsTemplate();
+  // Exact 3 steps from Slide 48:
+  // 1) A -> B -> C gets 7
+  // 2) A -> D gets 3
+  // 3) A -> B -> E gets 5
+  const seq = [
+    { path: ['A','B','C'], r: 7 },
+    { path: ['A','D'], r: 3 },
+    { path: ['A','B','E'], r: 5 }
+  ];
+  seq.forEach(s => {
+    s.path.forEach(id => {
+      mctsNodes[id].expanded = true;
+      mctsNodes[id].total += s.r;
+      mctsNodes[id].visits += 1;
+    });
+  });
+  mctsIters = 3;
+  mctsLastPath = ['A','B','E'];
+  mctsLastMsg = L(
+    '📘 <strong>Slide 48 State Loaded:</strong> (1) A→B→C rolled <code>7</code>; (2) A→D rolled <code>3</code>; (3) A→B→E rolled <code>5</code>. Notice B has average <code>6.0 (12/2)</code> vs D <code>3.0 (3/1)</code>!',
+    '📘 <strong>Estado de la Diapositiva 48 cargado:</strong> (1) A→B→C obtuvo <code>7</code>; (2) A→D obtuvo <code>3</code>; (3) A→B→E obtuvo <code>5</code>. ¡Fíjate en que B tiene media <code>6.0 (12/2)</code> frente a D <code>3.0 (3/1)</code>!'
+  );
+  mctsRender();
+}
+
+function mctsReset() {
+  mctsNodes = mctsTemplate();
+  mctsIters = 0;
+  mctsLastPath = [];
+  mctsLastMsg = L(
+    'Tree reset. Click <strong>+1 Iteration</strong> to run a live MCTS step!',
+    'Árbol reiniciado. ¡Pulsa <strong>+1 Iteración</strong> para ejecutar un paso de MCTS en vivo!'
+  );
+  mctsRender();
+}
+
+function mctsRender() {
+  const cVal = Number(document.getElementById('mcts-c').value);
+  document.getElementById('mcts-c-val').textContent = Math.abs(cVal - 1.4) < 0.05 ? '1.4 (≈√2)' : cVal.toFixed(1);
+  document.getElementById('mcts-iter-badge').textContent = `${L('Iterations', 'Iteraciones')}: ${mctsIters}`;
+
+  const svg = document.getElementById('mcts-svg');
+  let html = '';
+
+  // Draw edges
+  Object.values(mctsNodes).forEach(n => {
+    if (!n.expanded || !n.parent) return;
+    const p = mctsNodes[n.parent];
+    const onPath = mctsLastPath.includes(n.id) && mctsLastPath.includes(p.id);
+    html += `<line x1="${p.x}" y1="${p.y+24}" x2="${n.x}" y2="${n.y-24}" stroke="${onPath ? '#34d399' : '#334475'}" stroke-width="${onPath ? 3.2 : 1.8}"/>`;
+  });
+
+  // Draw expanded nodes
+  Object.values(mctsNodes).forEach(n => {
+    if (!n.expanded) return;
+    const onPath = mctsLastPath.includes(n.id);
+    const avg = n.visits > 0 ? (n.total / n.visits).toFixed(2) : '0';
+    const ucb = mctsUCB(n.id);
+    const ucbTxt = ucb === null ? '' : (ucb === Infinity ? 'UCB: ∞' : `UCB: ${ucb.toFixed(2)}`);
+
+    html += `<rect x="${n.x-58}" y="${n.y-24}" width="116" height="48" rx="10" fill="${onPath ? '#162d38' : '#162244'}" stroke="${onPath ? '#34d399' : '#60a5fa'}" stroke-width="${onPath ? 2.5 : 1.8}"/>`;
+    html += `<text x="${n.x}" y="${n.y-4}" text-anchor="middle" fill="#fff" font-size="13" font-weight="800" font-family="monospace">${n.id}: ${avg}</text>`;
+    html += `<text x="${n.x}" y="${n.y+13}" text-anchor="middle" fill="#9eb0d8" font-size="10.5" font-family="monospace">(${n.total} / ${n.visits} ${L('visits', 'visitas')})</text>`;
+    if (ucbTxt) {
+      html += `<text x="${n.x}" y="${n.y+38}" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="monospace" font-weight="700">${ucbTxt}</text>`;
+    }
+  });
+
+  svg.innerHTML = html;
+  document.getElementById('mcts-narration').innerHTML = mctsLastMsg;
+}
+
+/* =========================================================
+   MODULE 7: MASTERY QUIZ
+   ========================================================= */
+const quizDataByLang = {
+  en: [
+    {
+      q: '1. Why is Minimax implemented recursively with DFS instead of BFS?',
+      opts: [
+        'BFS cannot find the optimal move in finite trees.',
+        'BFS requires exponential memory O(b^m), whereas DFS only needs O(b·m) or O(m) space.',
+        'DFS is guaranteed to visit fewer nodes than BFS.'
+      ],
+      ans: 1,
+      exp: 'Both visit the same O(b^m) nodes in plain Minimax, but DFS only stores the current path from the root, slashing space complexity to O(m).'
+    },
+    {
+      q: '2. In Alpha-Beta pruning, when can a MIN node stop exploring its remaining children?',
+      opts: [
+        'When it finds a value v ≤ α (MAX already has a better guaranteed branch).',
+        'When it finds a value v ≥ β.',
+        'Whenever its first child is negative.'
+      ],
+      ans: 0,
+      exp: 'α is the best score MAX can already guarantee. If MIN can force a value ≤ α, MAX will never choose this MIN branch, so we prune!'
+    },
+    {
+      q: '3. Does Alpha-Beta pruning ever change the final move chosen by Minimax?',
+      opts: [
+        'Yes, it trades accuracy for speed.',
+        'Only if the tree depth is odd.',
+        'No—it always returns the exact same decision as Minimax.'
+      ],
+      ans: 2,
+      exp: 'Alpha-Beta only skips branches that provably cannot influence the root value. The result is 100% identical to full Minimax.'
+    },
+    {
+      q: '4. What is the Horizon Effect in depth-limited H-Minimax?',
+      opts: [
+        'The evaluation function runs too slowly.',
+        'A fixed depth cutoff hides an impending disaster (or opportunity) just beyond the search limit.',
+        'The transposition table runs out of RAM.'
+      ],
+      ans: 1,
+      exp: 'Stopping at depth d makes the agent blind to a catastrophic reply at depth d+1.'
+    },
+    {
+      q: '5. Why is Expectiminimax sensitive to non-linear scaling of its evaluation function?',
+      opts: [
+        'Because CHANCE nodes compute weighted averages, so non-linear transforms distort expected values and can flip the optimal move.',
+        'Because CHANCE nodes use Alpha-Beta pruning.',
+        'Because Expectiminimax only works for integer utilities.'
+      ],
+      ans: 0,
+      exp: 'Minimax only compares order (< or >), which any monotonic function preserves. Expectiminimax averages values, requiring a positive linear transformation a·P(win) + b.'
+    },
+    {
+      q: '6. After MCTS finishes its iterations, which action at the root should it select?',
+      opts: [
+        'The child with the highest UCB1 exploration bonus.',
+        'The most visited child (high average return + low uncertainty).',
+        'A random child to stay unpredictable.'
+      ],
+      ans: 1,
+      exp: 'Because UCB1 naturally allocates more visits to strong moves over time, the most visited child is the most reliable choice.'
+    }
+  ],
+  es: [
+    {
+      q: '1. ¿Por qué Minimax se implementa recursivamente con DFS en lugar de BFS?',
+      opts: [
+        'BFS no puede encontrar la jugada óptima en árboles finitos.',
+        'BFS requiere memoria exponencial O(b^m), mientras que DFS solo necesita espacio O(b·m) u O(m).',
+        'DFS siempre visita menos nodos que BFS.'
+      ],
+      ans: 1,
+      exp: 'Ambos visitan los mismos O(b^m) nodos en Minimax puro, pero DFS solo guarda el camino actual desde la raíz, reduciendo el espacio a O(m).'
+    },
+    {
+      q: '2. En poda Alfa-Beta, ¿cuándo puede un nodo MIN dejar de explorar el resto de sus hijos?',
+      opts: [
+        'Cuando encuentra un valor v ≤ α (MAX ya tiene garantizada una rama mejor).',
+        'Cuando encuentra un valor v ≥ β.',
+        'Siempre que su primer hijo sea negativo.'
+      ],
+      ans: 0,
+      exp: 'α es el mejor valor que MAX ya tiene garantizado. Si MIN puede forzar v ≤ α, MAX nunca elegirá esta rama MIN, ¡así que podamos!'
+    },
+    {
+      q: '3. ¿Cambia la poda Alfa-Beta alguna vez la jugada final que elegiría Minimax?',
+      opts: [
+        'Sí, sacrifica precisión por velocidad.',
+        'Solo si la profundidad del árbol es impar.',
+        'No: devuelve exactamente la misma decisión que Minimax.'
+      ],
+      ans: 2,
+      exp: 'Alfa-Beta solo omite ramas que demostrablemente no pueden influir en el valor de la raíz. El resultado es 100% idéntico a Minimax completo.'
+    },
+    {
+      q: '4. ¿Qué es el Efecto Horizonte en H-Minimax con límite de profundidad?',
+      opts: [
+        'La función de evaluación tarda demasiado en ejecutarse.',
+        'Un corte de profundidad fijo oculta un desastre (u oportunidad) inminente justo más allá del límite.',
+        'La tabla de transposición se queda sin memoria RAM.'
+      ],
+      ans: 1,
+      exp: 'Detener la búsqueda en profundidad d vuelve al agente ciego ante una respuesta catastrófica en profundidad d+1.'
+    },
+    {
+      q: '5. ¿Por qué Expectiminimax es sensible al escalado no lineal de la función de evaluación?',
+      opts: [
+        'Porque los nodos de azar calculan medias ponderadas, y las transformaciones no lineales distorsionan los valores esperados y pueden invertir la jugada óptima.',
+        'Porque los nodos de azar utilizan poda Alfa-Beta.',
+        'Porque Expectiminimax solo funciona con utilidades enteras.'
+      ],
+      ans: 0,
+      exp: 'Minimax solo compara orden (< o >), que cualquier función monótona preserva. Expectiminimax promedia valores, por lo que exige una transformación lineal positiva a·P(ganar) + b.'
+    },
+    {
+      q: '6. Cuando MCTS termina sus iteraciones, ¿qué acción debe elegir en la raíz?',
+      opts: [
+        'El hijo con mayor bonificación de exploración UCB1.',
+        'El hijo más visitado (alto retorno medio y baja incertidumbre).',
+        'Un hijo al azar para ser impredecible.'
+      ],
+      ans: 1,
+      exp: 'Como UCB1 asigna naturalmente más visitas a las mejores jugadas con el tiempo, el hijo más visitado es la opción más fiable.'
+    }
+  ]
+};
+
+let quizAnswered = 0;
+let quizCorrect = 0;
+
+function renderQuiz() {
+  quizAnswered = 0;
+  quizCorrect = 0;
+  const scoreBar = document.getElementById('quiz-score-bar');
+  scoreBar.style.display = 'none';
+  const quizData = quizDataByLang[currentLang] || quizDataByLang.en;
+  const c = document.getElementById('quiz-container');
+  c.innerHTML = '';
+  quizData.forEach((item, qi) => {
+    const box = document.createElement('div');
+    box.className = 'quiz-q';
+    box.innerHTML = `<h4>${item.q}</h4><div class="quiz-opts" id="qopts-${qi}"></div><div class="quiz-feedback" id="qfb-${qi}"></div>`;
+    c.appendChild(box);
+
+    const optsEl = box.querySelector(`#qopts-${qi}`);
+    item.opts.forEach((optText, oi) => {
+      const btn = document.createElement('button');
+      btn.className = 'quiz-opt';
+      btn.textContent = optText;
+      btn.onclick = () => {
+        if (optsEl.dataset.done) return;
+        optsEl.dataset.done = '1';
+        quizAnswered++;
+        const isRight = oi === item.ans;
+        if (isRight) quizCorrect++;
+        optsEl.querySelectorAll('button').forEach((b, bi) => {
+          b.disabled = true;
+          if (bi === item.ans) b.classList.add('correct');
+          else if (bi === oi && !isRight) b.classList.add('wrong');
+        });
+        const fb = document.getElementById(`qfb-${qi}`);
+        fb.innerHTML = (isRight
+          ? L('✅ <strong>Correct!</strong> ', '✅ <strong>¡Correcto!</strong> ')
+          : L('❌ <strong>Not quite.</strong> ', '❌ <strong>No exactamente.</strong> ')) + item.exp;
+        fb.classList.add('show');
+
+        if (quizAnswered === quizData.length) {
+          scoreBar.style.display = 'block';
+          scoreBar.innerHTML = L(
+            `<strong>Quiz Complete!</strong> You scored <strong>${quizCorrect} / ${quizData.length}</strong>. ${quizCorrect === quizData.length ? '🎉 Perfect mastery of Adversarial Search!' : 'Review any highlighted explanations above to lock in the concepts.'}`,
+            `<strong>¡Test completado!</strong> Has obtenido <strong>${quizCorrect} / ${quizData.length}</strong>. ${quizCorrect === quizData.length ? '🎉 ¡Dominio perfecto de Búsqueda Adversarial!' : 'Repasa las explicaciones resaltadas arriba para afianzar los conceptos.'}`
+          );
+        }
+      };
+      optsEl.appendChild(btn);
+    });
+  });
+}
+
+/* =========================================================
+   INIT ALL MODULES
+   ========================================================= */
+snapshotEnglishDOM();
+tttRender();
+mmLoadPreset(0);
+maxnRender();
+abLoadPreset(0);
+updateComplexity();
+updateEval();
+renderHorizon();
+renderExpecti();
+setScaleMode(0);
+mctsRender();
+renderQuiz();
+try {
+  const savedLang = localStorage.getItem('adv_search_lang');
+  if (savedLang === 'es') setLang('es');
+} catch (_) {}
+</script>
+</body>
+</html>
