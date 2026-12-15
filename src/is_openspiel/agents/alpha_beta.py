@@ -6,11 +6,10 @@ from typing import TYPE_CHECKING
 
 from is_openspiel.agents import agent_registry
 from is_openspiel.base.agent import SearchAgent
-
+from is_openspiel.base.proto import Game, UtilityFunction
 
 if TYPE_CHECKING:
     from is_openspiel.base.node import StateNode
-    from is_openspiel.base.proto import Game, UtilityFunction
 
 
 @agent_registry.register("alpha-beta")
@@ -49,4 +48,54 @@ class AlphaBetaAgent(SearchAgent):
 
     def get_action(self, state: StateNode) -> int:
         """Return a legal action for the given state."""
-        raise NotImplementedError("Implement alpha-beta search.")
+        alpha = float("-inf")
+        beta = float("inf")
+        best_actions = []
+
+        for action in state.legal_actions():
+            current_value = self.__min(state.apply_action(action), alpha, beta)
+
+            if not best_actions or current_value > alpha:
+                alpha = current_value
+                best_actions = [action]
+            elif current_value == alpha and not self.prune_on_equality:
+                best_actions.append(action)
+
+        return self.break_tie(best_actions)
+
+    def __max(self, state: StateNode, alpha: float, beta: float) -> float: 
+        if self.is_terminal(state):
+            return self.evaluate(state)
+
+        v = float("-inf")
+        for action in state.legal_actions():
+            v = max(v, self.__min(state.apply_action(action), alpha, beta))
+            if self.__should_prune(True, v, beta):
+                return v
+            
+            alpha = max(alpha, v)
+
+        return v
+    
+    def __min(self, state: StateNode, alpha: float, beta: float) -> float: 
+        if self.is_terminal(state):
+            return self.evaluate(state)
+
+        v = float("inf")
+        for action in state.legal_actions():
+            v = min(v, self.__max(state.apply_action(action), alpha, beta))
+            if self.__should_prune(False, v, alpha):
+                return v
+            
+            beta = min(beta, v)
+        return v
+
+    def __should_prune(self, is_max: bool, current_value: float, previous_value: float) -> bool:
+        if self.prune_on_equality:
+            return (is_max and current_value >= previous_value) or (not is_max and current_value <= previous_value)
+         
+        return (is_max and current_value > previous_value) or (not is_max and current_value < previous_value)
+
+
+
+        

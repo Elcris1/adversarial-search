@@ -32,7 +32,7 @@ class MinimaxAgent(SearchAgent):
         return best_action
     
     def minimax(self, state: StateNode, is_max: bool) -> float:
-        if state.is_terminal():
+        if self.is_terminal(state):
             return self.evaluate(state)
 
         value = float("-inf") if is_max else float("inf")
