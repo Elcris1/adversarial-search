@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+import math
 
 from is_openspiel.agents import agent_registry
 from is_openspiel.base.mcts import MctsAgentBase
@@ -56,7 +57,16 @@ class MctsAgent(MctsAgentBase):
         Returns:
             A legal action from `state.legal_actions()`.
         """
-        raise NotImplementedError("Implement the MCTS get_action loop.")
+        root = self.get_or_create_node(state)
+        for _ in self.num_simulations:
+            expaned_node = self.expand(self.select(root))
+            self.backpropagate(self.simulate(expaned_node))
+
+        if not root.children:
+            return None
+
+        action, node = max(root.children, key = lambda child: child[1].visit_count)
+        return action
 
     def select(self, node: MctsNode) -> MctsNode:
         """Walk down from `node` using `select_child`.
@@ -69,7 +79,12 @@ class MctsAgent(MctsAgentBase):
             non-terminal node when descending further would revisit a
             node already on the path.
         """
-        raise NotImplementedError("Implement MCTS selection.")
+        self._selection_path = [node]
+        while not node.is_fully_expanded() or len(node.children) > 0:
+            node = self.select_child(node)
+            self._selection_path.append(node)
+
+        return node
 
     def select_child(self, node: MctsNode) -> MctsNode:
         """Return the child of `node` the walk should descend to.
@@ -80,7 +95,14 @@ class MctsAgent(MctsAgentBase):
         Returns:
             The chosen child.
         """
-        raise NotImplementedError("Implement child selection.")
+        best_score = float("-inf")
+        best_node = node
+        for _, child in node.children:
+            score = self.ucb1_score(node, child)
+            if score > best_score:
+                best_score = score
+                best_node = child
+        return best_node
 
     def expand(self, node: MctsNode) -> MctsNode:
         """Add one new child to `node` by trying an untried action.
@@ -91,7 +113,14 @@ class MctsAgent(MctsAgentBase):
         Returns:
             The new child, or `node` itself when there is nothing to expand.
         """
-        raise NotImplementedError("Implement MCTS expansion.")
+        if node.is_fully_expanded:
+            self._selection_path.append(node)
+            return node
+
+        untried_action = node.pop_untried_action(self.rand)
+        new_node = self.get_or_create_node(node.state.apply_action(untried_action))
+        self._selection_path.append(new_node)
+        return new_node
 
     def simulate(self, node: MctsNode) -> list[float]:
         """Run a rollout from `node`, bounded by `rollout_depth`.
@@ -102,7 +131,17 @@ class MctsAgent(MctsAgentBase):
         Returns:
             A utility vector, one value per player.
         """
-        raise NotImplementedError("Implement MCTS simulation (rollout).")
+        depth = 0
+        state = node.state
+        while depth < self.rollout_depth:
+            action = self.rollout_policy(state)
+            state = state.apply_action(action)
+            if state.is_terminal():
+                break
+            depth += 1
+
+        return self.evaluate(state)
+
 
     def backpropagate(self, returns: list[float]) -> None:
         """Propagate `returns` through the current `_selection_path`.
@@ -111,9 +150,17 @@ class MctsAgent(MctsAgentBase):
             returns: The per-player returns vector, as returned by
                 `simulate`.
         """
+        self._selection_path
+        idx = min(len(returns) - 1, len(self._selection_path) - 1 )
+        while len(returns) > 0 and len(self._selection_path) > 0:
+            node = self._selection_path.pop()
+            node.visit_count += 1
+            node.total_returns += 1
+            idx -= 1
+
         raise NotImplementedError("Implement MCTS backpropagation.")
 
-    def ucb1_score(self, parent: MctsNode, child: MctsNode) -> float:
+    def ucb1_score(self, parent: MctsNode, child: MctsNode, c: float = math.sqrt(2)) -> float:
         """Score `child` from `parent`'s perspective for use during selection.
 
         The exploration term usually is of order one, so the exploitation
@@ -127,7 +174,12 @@ class MctsAgent(MctsAgentBase):
         Returns:
             The UCB1 score, `+inf` for an unvisited child.
         """
-        raise NotImplementedError("Implement UCB1 score")
+        if child.visit_count == 0:
+            return float("+inf")
+        
+        return (self.normalize_utility(child.value()) +
+                c * math.sqrt(math.log(parent.visit_count / child.visit_count)))
+
 
 
 @agent_registry.register("mcts-chance")
