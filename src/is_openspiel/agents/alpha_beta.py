@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from is_openspiel.agents import agent_registry
 from is_openspiel.base.agent import SearchAgent
 from is_openspiel.base.proto import Game, UtilityFunction
+from is_openspiel.utils import update_best_actions
 
 if TYPE_CHECKING:
     from is_openspiel.base.node import StateNode
@@ -55,11 +56,8 @@ class AlphaBetaAgent(SearchAgent):
         for action in state.legal_actions():
             current_value = self.__min(state.apply_action(action), alpha, beta)
 
-            if not best_actions or current_value > alpha:
-                alpha = current_value
-                best_actions = [action]
-            elif current_value == alpha and not self.prune_on_equality:
-                best_actions.append(action)
+            best_actions, alpha = update_best_actions(action, current_value, 
+                                                      best_actions, alpha, self.prune_on_equality)
 
         return self.break_tie(best_actions)
 

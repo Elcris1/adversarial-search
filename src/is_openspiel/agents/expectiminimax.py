@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from is_openspiel.agents import agent_registry
 from is_openspiel.base.agent import SearchAgent
+from is_openspiel.utils import get_best_value, update_best_actions
 
 
 if TYPE_CHECKING:
@@ -28,4 +29,40 @@ class ExpectiminimaxAgent(SearchAgent):
 
     def get_action(self, state: StateNode) -> int:
         """Return a legal action for the given state."""
-        raise NotImplementedError("Implement expectiminimax search.")
+        best_value = float("-inf")
+        best_actions = []
+
+        for action in state.legal_actions():
+            v = self.expectimax(state.apply_action(action))
+
+            best_actions, best_value = update_best_actions(action, v, best_actions, best_value)
+
+        return self.break_tie(best_actions)
+
+
+    def expectimax(self, state: StateNode) -> float:
+        if self.is_terminal(state):
+            return self.evaluate(state)
+
+        is_max = state.current_player() == self.player_id
+
+        if state.is_chance_node():
+            return self.__handle_chance_state(state, is_max)
+
+        return self.__handle_regular_state(state, is_max)
+
+    def __handle_chance_state(self, state: StateNode) -> float: 
+
+        expected_value = 0.0
+        for action, probability in state.chance_outcomes():
+            expected_value += probability * self.expectimax(state.apply_action(action))
+        return expected_value
+
+    def __handle_regular_state(self, state: StateNode, is_max: bool) -> float:
+        
+        value = float("-inf") if is_max else float("inf")
+        for action in state.legal_actions():
+            v = self.expectimax(state.apply_action(action))
+            value = get_best_value(is_max, v, value)
+
+        return value
