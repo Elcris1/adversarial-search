@@ -58,12 +58,9 @@ class MctsAgent(MctsAgentBase):
             A legal action from `state.legal_actions()`.
         """
         root = self.get_or_create_node(state)
-        for _ in self.num_simulations:
-            expaned_node = self.expand(self.select(root))
-            self.backpropagate(self.simulate(expaned_node))
-
-        if not root.children:
-            return None
+        for _ in range(self.num_simulations):
+            expanded_node = self.expand(self.select(root))
+            self.backpropagate(self.simulate(expanded_node))
 
         action, node = max(root.children, key = lambda child: child[1].visit_count)
         return action
@@ -80,8 +77,11 @@ class MctsAgent(MctsAgentBase):
             node already on the path.
         """
         self._selection_path = [node]
-        while not node.is_fully_expanded() or len(node.children) > 0:
-            node = self.select_child(node)
+        while not node.is_fully_expanded():
+            next_node = self.select_child(node)
+            if node in self._selection_path:
+                break
+            node = next_node
             self._selection_path.append(node)
 
         return node
@@ -113,12 +113,12 @@ class MctsAgent(MctsAgentBase):
         Returns:
             The new child, or `node` itself when there is nothing to expand.
         """
-        if node.is_fully_expanded:
-            self._selection_path.append(node)
+        if node.is_fully_expanded():
             return node
 
         untried_action = node.pop_untried_action(self.rand)
         new_node = self.get_or_create_node(node.state.apply_action(untried_action))
+        node.children.append((untried_action, new_node))
         self._selection_path.append(new_node)
         return new_node
 
@@ -133,7 +133,7 @@ class MctsAgent(MctsAgentBase):
         """
         depth = 0
         state = node.state
-        while depth < self.rollout_depth:
+        while not state.is_terminal() and depth < self.rollout_depth:
             action = self.rollout_policy(state)
             state = state.apply_action(action)
             if state.is_terminal():
@@ -150,17 +150,15 @@ class MctsAgent(MctsAgentBase):
             returns: The per-player returns vector, as returned by
                 `simulate`.
         """
-        self._selection_path
-        idx = min(len(returns) - 1, len(self._selection_path) - 1 )
-        while len(returns) > 0 and len(self._selection_path) > 0:
+
+        while self._selection_path:
             node = self._selection_path.pop()
             node.visit_count += 1
-            node.total_returns += 1
-            idx -= 1
+            for player in range(self.game.num_players):
+                node.total_returns[player] += returns[player]
 
-        raise NotImplementedError("Implement MCTS backpropagation.")
 
-    def ucb1_score(self, parent: MctsNode, child: MctsNode, c: float = math.sqrt(2)) -> float:
+    def ucb1_score(self, parent: MctsNode, child: MctsNode) -> float:
         """Score `child` from `parent`'s perspective for use during selection.
 
         The exploration term usually is of order one, so the exploitation
@@ -176,9 +174,10 @@ class MctsAgent(MctsAgentBase):
         """
         if child.visit_count == 0:
             return float("+inf")
-        
-        return (self.normalize_utility(child.value()) +
-                c * math.sqrt(math.log(parent.visit_count / child.visit_count)))
+
+        exploitation = self.normalize_utility(child.value(parent.state.current_player))
+        exploration =  self.exploration * math.sqrt(math.log(parent.visit_count) / child.visit_count)
+        return exploitation + exploration
 
 
 
