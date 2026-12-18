@@ -11,9 +11,9 @@ class Registry:
     """Registry that maps string names to agent classes."""
 
     def __init__(self) -> None:
-        self._agents: dict[str, type] = {}
+        self._agents: dict[str, type[Agent]] = {}
 
-    def register(self, name: str) -> Callable[[type], type]:
+    def register[A: Agent](self, name: str) -> Callable[[type[A]], type[A]]:
         """Decorator to register an agent class under a name.
 
         Usage:
@@ -22,7 +22,7 @@ class Registry:
                 ...
         """
 
-        def decorator(cls: type) -> type:
+        def decorator(cls: type[A]) -> type[A]:
             self._agents[name] = cls
             return cls
 
@@ -51,7 +51,7 @@ class Registry:
         """Return the list of registered agent names."""
         return list(self._agents.keys())
 
-    def get_agent(self, name: str) -> type:
+    def get_agent(self, name: str) -> type[Agent]:
         """Return the class registered under the given name."""
         if name not in self._agents:
             raise KeyError(

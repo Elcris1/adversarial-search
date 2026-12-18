@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from is_openspiel.agents import agent_registry
 from is_openspiel.base.agent import SearchAgent
 from is_openspiel.base.proto import Game, UtilityFunction
-from is_openspiel.utils import update_best_actions
+from is_openspiel.utils import is_current_player, update_best_actions
 
 if TYPE_CHECKING:
     from is_openspiel.base.node import StateNode
@@ -54,7 +54,7 @@ class AlphaBetaAgent(SearchAgent):
         best_actions: list[int] = []
 
         for action in state.legal_actions():
-            current_value = self.__min(state.apply_action(action), alpha, beta)
+            current_value = self.alphabeta(state.apply_action(action), alpha, beta)
 
             best_actions, alpha = update_best_actions(
                 action, current_value, best_actions, alpha, self.prune_on_equality
@@ -62,41 +62,29 @@ class AlphaBetaAgent(SearchAgent):
 
         return self.break_tie(best_actions)
 
-    def __max(self, state: StateNode, alpha: float, beta: float) -> float:
+    def alphabeta(self, state: StateNode, alpha: float, beta: float) -> float:
         if self.is_terminal(state):
             return self.evaluate(state)
 
-        v = float("-inf")
+        is_max = is_current_player(self, state)
+        value = float("-inf") if is_max else float("inf")
+
         for action in state.legal_actions():
-            v = max(v, self.__min(state.apply_action(action), alpha, beta))
-            if self.__should_prune(True, v, beta):
-                return v
+            v = self.alphabeta(state.apply_action(action), alpha, beta)
 
-            alpha = max(alpha, v)
+            if is_max:
+                value = max(value, v)
+                alpha = max(alpha, value)
+            else:
+                value = min(value, v)
+                beta = min(beta, value)
 
-        return v
+            if self.__should_prune(alpha, beta):
+                break
 
-    def __min(self, state: StateNode, alpha: float, beta: float) -> float:
-        if self.is_terminal(state):
-            return self.evaluate(state)
+        return value
 
-        v = float("inf")
-        for action in state.legal_actions():
-            v = min(v, self.__max(state.apply_action(action), alpha, beta))
-            if self.__should_prune(False, v, alpha):
-                return v
-
-            beta = min(beta, v)
-        return v
-
-    def __should_prune(
-        self, is_max: bool, current_value: float, previous_value: float
-    ) -> bool:
+    def __should_prune(self, alpha: float, beta: float) -> bool:
         if self.prune_on_equality:
-            return (is_max and current_value >= previous_value) or (
-                not is_max and current_value <= previous_value
-            )
-
-        return (is_max and current_value > previous_value) or (
-            not is_max and current_value < previous_value
-        )
+            return alpha >= beta
+        return alpha > beta

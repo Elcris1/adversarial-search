@@ -24,7 +24,7 @@ def canonical_game_name(spec: str) -> str:
     Returns:
         The game's canonical short name.
     """
-    return pyspiel.load_game(spec).get_type().short_name
+    return str(pyspiel.load_game(spec).get_type().short_name)
 
 
 _REGISTERED_GAMES = tuple(gt.short_name for gt in pyspiel.registered_games())

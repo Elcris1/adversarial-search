@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from is_openspiel.agents import agent_registry
 from is_openspiel.base.agent import SearchAgent
-from is_openspiel.utils import get_best_value, update_best_actions
+from is_openspiel.utils import get_best_value, is_current_player, update_best_actions
 
 if TYPE_CHECKING:
     from is_openspiel.base.node import StateNode
@@ -44,7 +44,7 @@ class ExpectiminimaxAgent(SearchAgent):
         if self.is_terminal(state):
             return self.evaluate(state)
 
-        is_max = state.current_player() == self.player_id
+        is_max = is_current_player(self, state)
 
         if state.is_chance_node():
             return self.__handle_chance_state(state)

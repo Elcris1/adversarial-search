@@ -35,7 +35,21 @@ DType = TypeVar(
 )
 
 
-def generate_matrix_diagonals(
+def generate_matrix_diagonals[
+    DType: (
+        np.uint8,
+        np.uint16,
+        np.uint32,
+        np.uint64,
+        np.int8,
+        np.int16,
+        np.int32,
+        np.int64,
+        np.float16,
+        np.float32,
+        np.float64,
+    )
+](
     matrix: npt.NDArray[DType],
     *,
     left_to_right: bool = True,

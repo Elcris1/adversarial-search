@@ -1,3 +1,7 @@
+from is_openspiel.base.agent import SearchAgent
+from is_openspiel.base.node import StateNode
+
+
 def get_best_value(is_max: bool, v1: float, v2: float) -> float:
     if is_max:
         return max(v1, v2)
@@ -19,3 +23,7 @@ def update_best_actions(
         return best_actions, best_value
 
     return best_actions, best_value
+
+
+def is_current_player(agent: SearchAgent, state: StateNode) -> bool:
+    return agent.player_id == state.current_player()
