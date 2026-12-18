@@ -51,17 +51,18 @@ class AlphaBetaAgent(SearchAgent):
         """Return a legal action for the given state."""
         alpha = float("-inf")
         beta = float("inf")
-        best_actions = []
+        best_actions: list[int] = []
 
         for action in state.legal_actions():
             current_value = self.__min(state.apply_action(action), alpha, beta)
 
-            best_actions, alpha = update_best_actions(action, current_value, 
-                                                      best_actions, alpha, self.prune_on_equality)
+            best_actions, alpha = update_best_actions(
+                action, current_value, best_actions, alpha, self.prune_on_equality
+            )
 
         return self.break_tie(best_actions)
 
-    def __max(self, state: StateNode, alpha: float, beta: float) -> float: 
+    def __max(self, state: StateNode, alpha: float, beta: float) -> float:
         if self.is_terminal(state):
             return self.evaluate(state)
 
@@ -70,12 +71,12 @@ class AlphaBetaAgent(SearchAgent):
             v = max(v, self.__min(state.apply_action(action), alpha, beta))
             if self.__should_prune(True, v, beta):
                 return v
-            
+
             alpha = max(alpha, v)
 
         return v
-    
-    def __min(self, state: StateNode, alpha: float, beta: float) -> float: 
+
+    def __min(self, state: StateNode, alpha: float, beta: float) -> float:
         if self.is_terminal(state):
             return self.evaluate(state)
 
@@ -84,16 +85,18 @@ class AlphaBetaAgent(SearchAgent):
             v = min(v, self.__max(state.apply_action(action), alpha, beta))
             if self.__should_prune(False, v, alpha):
                 return v
-            
+
             beta = min(beta, v)
         return v
 
-    def __should_prune(self, is_max: bool, current_value: float, previous_value: float) -> bool:
+    def __should_prune(
+        self, is_max: bool, current_value: float, previous_value: float
+    ) -> bool:
         if self.prune_on_equality:
-            return (is_max and current_value >= previous_value) or (not is_max and current_value <= previous_value)
-         
-        return (is_max and current_value > previous_value) or (not is_max and current_value < previous_value)
+            return (is_max and current_value >= previous_value) or (
+                not is_max and current_value <= previous_value
+            )
 
-
-
-        
+        return (is_max and current_value > previous_value) or (
+            not is_max and current_value < previous_value
+        )

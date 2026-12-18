@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, override
 import math
+from typing import TYPE_CHECKING, override
 
 from is_openspiel.agents import agent_registry
 from is_openspiel.base.mcts import MctsAgentBase
 
-
 if TYPE_CHECKING:
     from pathlib import Path
+
     from is_openspiel.base.mcts import MctsNode
     from is_openspiel.base.node import StateNode
     from is_openspiel.base.proto import Game, UtilityFunction
@@ -64,7 +64,7 @@ class MctsAgent(MctsAgentBase):
             expanded_node = self.expand(self.select(root))
             self.backpropagate(self.simulate(expanded_node))
 
-        action, node = max(root.children, key = lambda child: child[1].visit_count)
+        action, node = max(root.children, key=lambda child: child[1].visit_count)
         return action
 
     def select(self, node: MctsNode) -> MctsNode:
@@ -144,7 +144,6 @@ class MctsAgent(MctsAgentBase):
 
         return self.evaluate(state)
 
-
     def backpropagate(self, returns: list[float]) -> None:
         """Propagate `returns` through the current `_selection_path`.
 
@@ -158,7 +157,6 @@ class MctsAgent(MctsAgentBase):
             node.visit_count += 1
             for player in range(self.game.num_players()):
                 node.total_returns[player] += returns[player]
-
 
     def ucb1_score(self, parent: MctsNode, child: MctsNode) -> float:
         """Score `child` from `parent`'s perspective for use during selection.
@@ -177,10 +175,13 @@ class MctsAgent(MctsAgentBase):
         if child.visit_count == 0:
             return float("+inf")
 
-        exploitation = self.normalize_utility(child.value(parent.state.current_player()))
-        exploration =  self.exploration * math.sqrt(math.log(parent.visit_count) / child.visit_count)
+        exploitation = self.normalize_utility(
+            child.value(parent.state.current_player())
+        )
+        exploration = self.exploration * math.sqrt(
+            math.log(parent.visit_count) / child.visit_count
+        )
         return exploitation + exploration
-
 
 
 @agent_registry.register("mcts-chance")
@@ -217,7 +218,6 @@ class MctsChanceAgent(MctsAgent):
         )
         self._pending_outcome: int | None = None
 
-
     @override
     def select(self, node: MctsNode) -> MctsNode:
         self._selection_path = [node]
@@ -226,13 +226,20 @@ class MctsChanceAgent(MctsAgent):
             state = node.state
             if state.is_chance_node():
                 result_action = self.rollout_policy(state)
-                existing_child = next((child for action, child in node.children if action == result_action), None)
+                existing_child = next(
+                    (
+                        child
+                        for action, child in node.children
+                        if action == result_action
+                    ),
+                    None,
+                )
                 if existing_child is None:
                     self._pending_outcome = result_action
                     break
                 elif existing_child in self._selection_path:
                     break
-                else: 
+                else:
                     node = existing_child
 
             else:
@@ -247,7 +254,7 @@ class MctsChanceAgent(MctsAgent):
     @override
     def expand(self, node: MctsNode) -> MctsNode:
         if not node.state.is_chance_node():
-           return super().expand(node)
+            return super().expand(node)
 
         outcome = self.__get_outcome(node.state)
 
@@ -256,15 +263,10 @@ class MctsChanceAgent(MctsAgent):
         self._selection_path.append(new_node)
         return new_node
 
-    def __get_outcome(self, state: StateNode):
+    def __get_outcome(self, state: StateNode) -> int:
         if self._pending_outcome is not None:
             outcome = self._pending_outcome
             self._pending_outcome = None
             return outcome
 
         return self.rollout_policy(state)
-
-
-        
-
-    

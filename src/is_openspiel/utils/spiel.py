@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 
 import pyspiel
 
-
 if TYPE_CHECKING:
     from is_openspiel.base.proto import GameState
 

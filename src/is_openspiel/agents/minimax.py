@@ -21,16 +21,18 @@ class MinimaxAgent(SearchAgent):
 
     def get_action(self, state: StateNode) -> int:
         """Return a legal action for the given state."""
-        best_value = float("-inf");
-        best_actions = []
+        best_value = float("-inf")
+        best_actions: list[int] = []
 
         for action in state.legal_actions():
             current_value = self.minimax(state.apply_action(action), False)
 
-            best_actions, best_value = update_best_actions(action, current_value, best_actions, best_value)
+            best_actions, best_value = update_best_actions(
+                action, current_value, best_actions, best_value
+            )
 
         return self.break_tie(best_actions)
-    
+
     def minimax(self, state: StateNode, is_max: bool) -> float:
         if self.is_terminal(state):
             return self.evaluate(state)

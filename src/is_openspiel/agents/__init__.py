@@ -5,7 +5,6 @@ import pkgutil
 
 from is_openspiel.agents.registry import Registry
 
-
 agent_registry = Registry()
 
 
