@@ -1,0 +1,12 @@
+# Benchmark: player 0 = route_progress; player 1 = carrier_interception.
+game = "capture_the_flag"
+episodes = 10
+
+[game_args]
+grid = "a...b\n.....\n....."
+score_limit = 2
+horizon = 50
+
+[agents]
+0 = { key = "expectiminimax", depth_limit = 1, seed = 11, utility = "route_progress" }
+1 = { key = "expectiminimax", depth_limit = 1, seed = 33, utility = "carrier_interception" }

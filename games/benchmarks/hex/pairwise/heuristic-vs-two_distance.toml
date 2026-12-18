@@ -1,0 +1,11 @@
+# Benchmark: player 0 = heuristic; player 1 = two_distance.
+game = "hex"
+episodes = 10
+
+[game_args]
+num_rows = 5
+num_cols = 5
+
+[agents]
+0 = { key = "alpha-beta", depth_limit = 2, seed = 11, utility = "heuristic" }
+1 = { key = "alpha-beta", depth_limit = 2, seed = 33, utility = "two_distance" }

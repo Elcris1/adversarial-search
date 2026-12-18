@@ -1,0 +1,11 @@
+# Benchmark: player 0 = electrical_resistance; player 1 = default.
+game = "hex"
+episodes = 10
+
+[game_args]
+num_rows = 5
+num_cols = 5
+
+[agents]
+0 = { key = "alpha-beta", depth_limit = 2, seed = 22, utility = "electrical_resistance" }
+1 = { key = "alpha-beta", depth_limit = 2, seed = 44 }

@@ -1,0 +1,10 @@
+# Benchmark: player 0 = progress; player 1 = default.
+game = "pig"
+episodes = 10
+
+[game_args]
+winscore = 30
+
+[agents]
+0 = { key = "expectiminimax", depth_limit = 3, seed = 33, utility = "progress" }
+1 = { key = "expectiminimax", depth_limit = 3, seed = 44 }
