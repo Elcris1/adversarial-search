@@ -121,7 +121,8 @@ class MctsAgent(MctsAgentBase):
         untried_action = node.pop_untried_action(self.rand)
         new_node = self.get_or_create_node(node.state.apply_action(untried_action))
         node.children.append((untried_action, new_node))
-        self._selection_path.append(new_node)
+        if new_node not in self._selection_path:
+            self._selection_path.append(new_node)
         return new_node
 
     def simulate(self, node: MctsNode) -> list[float]:
@@ -217,11 +218,13 @@ class MctsChanceAgent(MctsAgent):
             utility=utility,
         )
         self._pending_outcome: int | None = None
+        self._cycle_found: bool = False
 
     @override
     def select(self, node: MctsNode) -> MctsNode:
         self._selection_path = [node]
         self._pending_outcome = None
+        self._cycle_found = False
         while node.is_fully_expanded() and node.children and not node.is_terminal():
             state = node.state
             if state.is_chance_node():
@@ -238,6 +241,7 @@ class MctsChanceAgent(MctsAgent):
                     self._pending_outcome = result_action
                     break
                 elif existing_child in self._selection_path:
+                    self._cycle_found = True
                     break
                 else:
                     node = existing_child
@@ -256,6 +260,9 @@ class MctsChanceAgent(MctsAgent):
         if not node.state.is_chance_node():
             return super().expand(node)
 
+        if self._cycle_found:
+            return node
+        
         outcome = self.__get_outcome(node.state)
 
         new_node = self.get_or_create_node(node.state.apply_action(outcome))
