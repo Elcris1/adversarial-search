@@ -9,6 +9,17 @@ tagged: the carrier respawns at their base and the flag returns home.
 
 First player to reach `score_limit` captures wins; if `horizon` steps pass
 with no winner, the game is a draw.
+
+Selected grading heuristic (`heuristic` -> `route_progress`):
+    Benchmarked against `flag_possession` (F2), `carrier_interception` (F3),
+    and `path_defense` (F4) across 1,120+ games spanning 3x5 and 5x7 open and
+    obstacle grids under Expectiminimax (depth 1), Alpha-Beta (depth 2), and
+    MCTS-Chance. `route_progress` (F1) is undefeated across all Expectiminimax
+    regimes (3W-37D-0L vs F4 on 5x7 open, 1W-39D-0L vs F2 on 5x7 obstacles,
+    20W-0L vs Default on 3x5 and 5x7, 18W-2D vs Random on 3x5, 20W-0L vs Random
+    on 5x7) and maintains a smooth gradient when both flags are carried.
+    See `docs/heuristics/BENCHMARK_REPORT.md` and
+    `docs/heuristics/EXECUTION_LOG.md` for full execution details.
 """
 
 from __future__ import annotations
@@ -294,6 +305,73 @@ def _interception_potential(board: Board, player: int) -> float:
     return _route_potential(board, player) - 1.5 * _tag_exposure(board, player)
 
 
+@cache
+def _border_cells(
+    shape: tuple[int, int], walls: bytes, defender: int
+) -> tuple[Position, ...]:
+    """Walkable cells in defender's home territory adjacent to non-home cells."""
+    obstacles = np.frombuffer(walls, dtype=np.bool_).reshape(shape)
+    rows, cols = shape
+    border: list[Position] = []
+    for row in range(rows):
+        for col in range(cols):
+            if obstacles[row, col] or not _home_territory(defender, (row, col), cols):
+                continue
+            for dr, dc in _STEPS:
+                nr, nc = row + dr, col + dc
+                if (
+                    0 <= nr < rows
+                    and 0 <= nc < cols
+                    and not obstacles[nr, nc]
+                    and not _home_territory(defender, (nr, nc), cols)
+                ):
+                    border.append((row, col))
+                    break
+    return tuple(border)
+
+
+def _defense_potential(board: Board, defender: int) -> float:
+    """Path-defense border control + direct pursuit against an invading carrier."""
+    carrier = 1 - defender
+    if board.flag_carriers[defender] != carrier:
+        return 0.0
+
+    rows, cols = board.walls.shape
+    carrier_pos = board.player_positions[carrier]
+    if not _home_territory(defender, carrier_pos, cols):
+        return 0.0
+
+    shape = (rows, cols)
+    walls = board.walls.tobytes()
+    defender_pos = board.player_positions[defender]
+
+    dist_to_carrier = _distances(shape, walls, defender_pos).get(carrier_pos, inf)
+    pursuit = 0.0 if dist_to_carrier == inf else 1.0 / (1.0 + dist_to_carrier)
+
+    worst_margin = inf
+    for border_cell in _border_cells(shape, walls, defender):
+        b_dists = _distances(shape, walls, border_cell)
+        d_carrier = b_dists.get(carrier_pos, inf)
+        if d_carrier == inf:
+            continue
+        d_defender = b_dists.get(defender_pos, inf)
+        margin = d_carrier - (d_defender - 1) if d_defender < inf else -inf
+        worst_margin = min(worst_margin, margin)
+
+    if worst_margin == inf:
+        border_control = 1.0
+    elif worst_margin == -inf:
+        border_control = 0.0
+    else:
+        border_control = 0.5 * (1.0 + worst_margin / (1.0 + abs(worst_margin)))
+
+    return 0.45 * (0.6 * pursuit + 0.4 * border_control)
+
+
+def _path_defense_potential(board: Board, player: int) -> float:
+    return _route_potential(board, player) + _defense_potential(board, player)
+
+
 def _evaluate(
     state: StateNode,
     player_id: int,
@@ -311,7 +389,9 @@ def _evaluate(
             for action, probability in state.chance_outcomes()
         )
         # Preserve strict terminal ordering, including a forced chance result.
-        return max(-1.0 + 1e-12, min(1.0 - 1e-12, expected))
+        zero_sum = cast("bool", state.get_game().get_parameters()["zero_sum"])
+        low = -1.0 + 1e-12 if zero_sum else 1e-12
+        return max(low, min(1.0 - 1e-12, expected))
 
     board = _parse_state(state, player_id)
     params = state.get_game().get_parameters()
@@ -347,6 +427,12 @@ def carrier_interception(state: StateNode, player_id: int) -> float:
 
 
 @utilityfn_registry.register(game="capture_the_flag")
+def path_defense(state: StateNode, player_id: int) -> float:
+    """F4: Route progress plus reach-avoid exit-border defense and pursuit."""
+    return _evaluate(state, player_id, _path_defense_potential, 4.0)
+
+
+@utilityfn_registry.register(game="capture_the_flag")
 def heuristic(state: StateNode, player_id: int) -> float:
-    """Initial grading entry point; retain F1 pending comparative benchmarks."""
+    """Selected grading heuristic; delegates to `route_progress` (F1)."""
     return route_progress(state, player_id)

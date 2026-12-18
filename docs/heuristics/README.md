@@ -7,9 +7,11 @@ This index contains 15 distinct candidate methods grouped into paper reports. Th
 | Connect Four | C1 Line-pattern | `line_score` | [Kang et al. 2019](connect_four/kang-2019-different-heuristics.md) |
 | Connect Four | C2 Positional weights | `positional_score` | [Kang et al. 2019](connect_four/kang-2019-different-heuristics.md) |
 | Connect Four | C3 Threat availability | `tactical_threat_score` | [Zuckerman et al. 2007](connect_four/zuckerman-2007-adversarial-environment.md) |
+| Connect Four | C4 Odd/even threat parity | `parity_threat_score` | [Allis 1988](connect_four/allis-1988-knowledge-based-connect-four.md) |
 | Pig | P1 Win probability | `win_probability` | [Neller & Presser 2004](pig/neller-2004-optimal-play.md) |
 | Pig | P2 Fixed hold proxy | `fixed_hold` | [Neller & Presser 2010](pig/neller-2010-practical-play.md) |
 | Pig | P3 Adaptive hold proxy | `progress` | [Neller & Presser 2010](pig/neller-2010-practical-play.md) |
+| Pig | P4 Solitaire expected turns | `expected_turns` | [Haigh & Roters 2000](pig/haigh-2000-optimal-strategy.md) |
 | Dots and Boxes | D1 Immediate captures | `heuristic` | [Barker & Korf 2012](dots_and_boxes/barker-2012-solving.md) |
 | Dots and Boxes | D2 Chain control | `chain_control` | [Barker & Korf 2012](dots_and_boxes/barker-2012-solving.md) |
 | Dots and Boxes | D3 Endgame value | `endgame_value` | [Allcock 2021](dots_and_boxes/allcock-2021-endgames.md) |
@@ -19,6 +21,7 @@ This index contains 15 distinct candidate methods grouped into paper reports. Th
 | Capture the Flag | F1 Route progress | `route_progress` | [Costa et al. 2013](capture_the_flag/costa-2013-hyper-heuristic.md) |
 | Capture the Flag | F2 Possession potential | `flag_possession` | [Jaderberg et al. 2019](capture_the_flag/jaderberg-2019-human-level.md) |
 | Capture the Flag | F3 Carrier exposure | `carrier_interception` | [Jaderberg et al. 2019](capture_the_flag/jaderberg-2019-human-level.md) |
+| Capture the Flag | F4 Reach-avoid path defense | `path_defense` | [Chen et al. 2017](capture_the_flag/chen-2017-path-defense.md) |
 
 ## Implementation and benchmarking
 

@@ -5,6 +5,18 @@ rolling adds the die value to the turn total, except a 1, which wipes the
 turn total and passes the turn; stopping banks the turn total into your score.
 
 See: https://simple.wikipedia.org/wiki/Pig_(dice)
+
+Selected grading heuristic (`progress` -> `win_probability` + `expected_turns`):
+    Benchmarked against `fixed_hold` (P2), `adaptive_hold` (P3), and
+    `expected_turns` (P4) under Expectiminimax (depth 3) across 2,400 pairwise
+    games: `win_probability` (P1) ranks #1 overall (638W-562L, +0.063), #1 at
+    `winscore=30` (313W-287L, +0.043), #1 at `winscore=100` (169W-131L, +0.127;
+    67-33 vs P3, 55-45 vs P2), and #2 on `piglet=True` (156W-144L, +0.040).
+    When `winscore > 120`, `progress` automatically falls back to
+    `expected_turns` (P4; O(W^2) setup, #2 at `winscore=100` and #1 on Piglet)
+    to avoid O(W^3) table-construction latency.
+    See `docs/heuristics/BENCHMARK_REPORT.md` and
+    `docs/heuristics/EXECUTION_LOG.md` for full execution details.
 """
 
 from __future__ import annotations
@@ -165,11 +177,98 @@ def fixed_hold(state: StateNode, player_id: int) -> float:
     return _policy_value(state, player_id, adaptive=False)
 
 
+_MAX_EXACT_WIN_PROB_GOAL = 120
+
+
 @utilityfn_registry.register(game="pig")
-def progress(state: StateNode, player_id: int) -> float:
+def adaptive_hold(state: StateNode, player_id: int) -> float:
     """P3: expected banked progress under an adaptive hold policy."""
     if state.is_terminal():
         return state.returns()[player_id]
     if state.is_chance_node():
-        return _chance_value(state, player_id, progress)
+        return _chance_value(state, player_id, adaptive_hold)
     return _policy_value(state, player_id, adaptive=True)
+
+
+@utilityfn_registry.register(game="pig")
+def progress(state: StateNode, player_id: int) -> float:
+    """Selected grading heuristic; P1 `win_probability` with P4 large-goal fallback."""
+    goal = cast("int", state.get_game().get_parameters()["winscore"])
+    if goal > _MAX_EXACT_WIN_PROB_GOAL:
+        return expected_turns(state, player_id)
+    return win_probability(state, player_id)
+
+
+_MIN_DICE_SIDES = 2
+_POLICY_TIE_TOLERANCE = 1e-12
+
+
+@lru_cache(maxsize=4)
+def _expected_turns_table(
+    goal: int, sides: int, piglet: bool
+) -> tuple[tuple[float, ...], ...]:
+    """Solve Haigh & Roters (2000) solitaire minimum expected turns to reach `goal`.
+
+    Returns `table[r][k]`, the minimum expected number of turns (including the
+    current turn) to reach the goal with `r` points remaining and `k` unbanked
+    points accumulated on the current turn.
+    """
+    if sides < _MIN_DICE_SIDES:
+        msg = f"sides must be >= {_MIN_DICE_SIDES}, got {sides}"
+        raise ValueError(msg)
+    outcomes = [1] * (sides - 1) if piglet else list(range(2, sides + 1))
+    t0 = [0.0] * (goal + 1)
+    table: list[tuple[float, ...]] = [(0.0,)]
+    for r in range(1, goal + 1):
+        roll_policy = [True] + [False] * (r - 1)
+        x = 0.0
+        vals: list[float] = []
+        for _ in range(100):
+            a = [0.0] * (r + 1)
+            b = [0.0] * (r + 1)
+            a[r] = 1.0
+            for k in range(r - 1, -1, -1):
+                if roll_policy[k]:
+                    a[k] = (1.0 + sum(a[min(r, k + d)] for d in outcomes)) / sides
+                    b[k] = (1.0 + sum(b[min(r, k + d)] for d in outcomes)) / sides
+                else:
+                    a[k] = 1.0 + t0[r - k]
+                    b[k] = 0.0
+            x = a[0] / (1.0 - b[0])
+            vals = [a[k] + b[k] * x for k in range(r + 1)]
+            improved = False
+            for k in range(1, r):
+                roll_sum = sum(vals[min(r, k + d)] for d in outcomes)
+                roll_val = (1.0 + x + roll_sum) / sides
+                hold_val = 1.0 + t0[r - k]
+                new_roll = roll_val < hold_val - _POLICY_TIE_TOLERANCE
+                if new_roll != roll_policy[k]:
+                    roll_policy[k] = new_roll
+                    improved = True
+            if not improved:
+                break
+        t0[r] = x
+        table.append(tuple(vals))
+    return tuple(table)
+
+
+@utilityfn_registry.register(game="pig")
+def expected_turns(state: StateNode, player_id: int) -> float:
+    """P4: solitaire minimum expected turns race (Haigh & Roters 2000)."""
+    if state.is_terminal():
+        return state.returns()[player_id]
+    if state.is_chance_node():
+        return _chance_value(state, player_id, expected_turns)
+    goal, sides, piglet = _parameters(state)
+    total, *scores = _parse_scores(state, player_id)
+    turn = state.current_player()
+    own, opp = scores[turn], scores[1 - turn]
+    r_own, r_opp = goal - own, goal - opp
+    if total >= r_own:
+        value = 0.99
+    else:
+        table = _expected_turns_table(goal, sides, piglet)
+        t_own = table[r_own][total] - 0.5
+        t_opp = table[r_opp][0]
+        value = 0.99 * (t_opp - t_own) / (t_opp + t_own)
+    return value if turn == player_id else -value
