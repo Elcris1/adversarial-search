@@ -12,6 +12,14 @@ Cells are hexagonal, thereby in row-major layout, each row is offset half a
 cell to the right of the one above it, so the six neighbours of `(row, col)`
 are the two cells beside it, `(row - 1, col)` and `(row - 1, col + 1)` above,
 and `(row + 1, col - 1)` and `(row + 1, col)` below.
+
+Selected grading heuristic (`heuristic` -> `two_distance`):
+    Benchmarked against `shortest_path` (H1) and `electrical_resistance` (H2)
+    under Alpha-Beta (depth 2) across 5x5 pilot matches (40W-0L pairwise,
+    20W-0L vs Default and Random), 15 randomized 2-ply openings on 5x5
+    (50W-10L: 23-7 vs H2, 27-3 vs H1; 18.2 ms median vs 40.2 ms for H2), and
+    rectangular 4x5 boards (44W-16L: 20-10 vs H2, 24-6 vs H1).
+    See `docs/heuristics/BENCHMARK_REPORT.md` for full execution details.
 """
 
 from __future__ import annotations
@@ -222,7 +230,7 @@ def _shortest_connection(graph: ConnectionGraph) -> int:
 
 
 @utilityfn_registry.register(game="hex")
-def heuristic(state: StateNode, player_id: int) -> float:
+def shortest_path(state: StateNode, player_id: int) -> float:
     """H1: compare minimal empty-cell connection costs."""
     if state.is_terminal():
         return state.returns()[player_id]
@@ -391,3 +399,9 @@ def two_distance(state: StateNode, player_id: int) -> float:
     own = _two_distance_cost(_connection_graph(board, player_id))
     enemy = _two_distance_cost(_connection_graph(board, 1 - player_id))
     return _bounded(enemy - own)
+
+
+@utilityfn_registry.register(game="hex")
+def heuristic(state: StateNode, player_id: int) -> float:
+    """Selected grading entry point; delegates to `two_distance` (H3)."""
+    return two_distance(state, player_id)

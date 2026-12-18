@@ -12,6 +12,14 @@ next:
     +---+
 
 Reference online game: https://dotsandboxes.org/
+
+Selected grading heuristic (`heuristic` -> `chain_control`):
+    Benchmarked against `capturable_boxes` (D1) and `endgame_value` (D3) across
+    2x2 pilot matches under Expectiminimax depth 3 (19W-5D-16L pairwise, #1
+    overall) and 3x3 boards with 15 randomized 6-ply openings under Alpha-Beta
+    depth 3 (54W-0D-6L, +0.800: 28-2 vs D1 and 26-4 vs D3; fastest at 5.8 ms
+    median vs 8.2 ms for D1 and 14.1 ms for D3).
+    See `docs/heuristics/BENCHMARK_REPORT.md` for full execution details.
 """
 
 from __future__ import annotations
@@ -137,7 +145,7 @@ def _capture_margin(board: Board, turn_sign: int) -> float:
 
 
 @utilityfn_registry.register(game="dots_and_boxes")
-def heuristic(state: StateNode, player_id: int) -> float:
+def capturable_boxes(state: StateNode, player_id: int) -> float:
     """D1: banked box margin and immediately available captures."""
     if state.is_terminal():
         return float(state.returns()[player_id])
@@ -310,3 +318,9 @@ def endgame_value(state: StateNode, player_id: int) -> float:
     else:
         future = _capture_margin(board, turn_sign)
     return _bounded(_claimed_margin(board, player_id) + future)
+
+
+@utilityfn_registry.register(game="dots_and_boxes")
+def heuristic(state: StateNode, player_id: int) -> float:
+    """Selected grading entry point; delegates to `chain_control` (D2)."""
+    return chain_control(state, player_id)

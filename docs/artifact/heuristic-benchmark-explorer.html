@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Heuristic Benchmarks — Interactive Explorer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --bg-elev: #121931;
+      --bg-card: #161f3d;
+      --bg-card-2: #1c274b;
+      --border: #2a3763;
+      --border-soft: #202b4f;
+      --text: #eaf0ff;
+      --text-muted: #9eb0d8;
+      --text-dim: #7386b5;
+      --blue: #60a5fa;
+      --blue-bg: rgba(96, 165, 250, 0.14);
+      --rose: #fb7185;
+      --rose-bg: rgba(251, 113, 133, 0.14);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.14);
+      --green: #34d399;
+      --green-bg: rgba(52, 211, 153, 0.14);
+      --purple: #a78bfa;
+      --purple-bg: rgba(167, 139, 250, 0.14);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.55;
+      scroll-behavior: smooth;
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 265px 1fr;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--bg-elev);
+      border-right: 1px solid var(--border-soft);
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .brand {
+      padding: 4px 8px 14px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      letter-spacing: -0.01em;
+      color: #fff;
+    }
+    .brand p {
+      margin: 5px 0 0;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .nav-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .nav-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      padding: 4px 10px;
+    }
+    .nav-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 0.88rem;
+      text-align: left;
+      padding: 9px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .nav-btn:hover {
+      background: var(--bg-card);
+      color: var(--text);
+    }
+    .nav-btn.active {
+      background: var(--blue-bg);
+      border-color: rgba(96, 165, 250, 0.35);
+      color: #fff;
+      font-weight: 600;
+    }
+    .pts-pill {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--bg-card-2);
+      color: var(--text-muted);
+    }
+    .nav-btn.active .pts-pill {
+      background: rgba(96, 165, 250, 0.25);
+      color: var(--blue);
+    }
+
+    .sidebar-meta {
+      margin-top: auto;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+    .sidebar-meta code {
+      font-family: var(--mono);
+      color: var(--blue);
+    }
+
+    .main {
+      padding: 28px 36px 56px;
+      max-width: 1180px;
+      width: 100%;
+    }
+
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .header-row h2 {
+      margin: 0;
+      font-size: 1.6rem;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .kpi {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      margin-top: 4px;
+      font-family: var(--mono);
+    }
+    .kpi-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card h3 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .suite-tabs {
+      display: inline-flex;
+      gap: 6px;
+      background: var(--bg-elev);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border-soft);
+    }
+    .suite-tab {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .suite-tab.active {
+      background: var(--blue-bg);
+      color: var(--blue);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border-soft);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-soft);
+      white-space: nowrap;
+    }
+    th {
+      background: var(--bg-elev);
+      color: var(--text-muted);
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 700;
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
+    .num { text-align: right; font-family: var(--mono); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      font-family: var(--mono);
+    }
+    .badge-win { background: var(--green-bg); color: var(--green); }
+    .badge-warn { background: var(--amber-bg); color: var(--amber); }
+    .badge-loss { background: var(--rose-bg); color: var(--rose); }
+    .badge-info { background: var(--blue-bg); color: var(--blue); }
+    .badge-purple { background: var(--purple-bg); color: var(--purple); }
+
+    .bar-row {
+      display: grid;
+      grid-template-columns: 185px 1fr 90px;
+      align-items: center;
+      gap: 12px;
+      margin: 10px 0;
+    }
+    .bar-label {
+      font-size: 0.85rem;
+      font-family: var(--mono);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bar-track {
+      height: 12px;
+      background: var(--bg-elev);
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+      border: 1px solid var(--border-soft);
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .bar-val {
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 18px;
+    }
+
+    .callout {
+      border-left: 3px solid var(--green);
+      background: var(--green-bg);
+      padding: 12px 16px;
+      border-radius: 0 10px 10px 0;
+      font-size: 0.88rem;
+      margin-top: 12px;
+    }
+    .callout.warn {
+      border-left-color: var(--amber);
+      background: var(--amber-bg);
+    }
+
+    .h2h-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+    }
+    .h2h-box {
+      background: var(--bg-elev);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .h2h-title {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .h2h-score {
+      font-family: var(--mono);
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .pick-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .pick-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      padding: 7px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .pick-btn:hover { border-color: var(--blue); color: var(--text); }
+    .pick-btn.selected {
+      background: var(--green-bg);
+      border-color: var(--green);
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    @media (max-width: 860px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border-soft); }
+      .main { padding: 20px 16px 40px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>Heuristic Benchmarks</h1>
+        <p>2,630 games · 5 games · 15 candidates</p>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Views</div>
+        <button class="nav-btn active" data-view="overview">
+          <span>Overview &amp; Picks</span>
+          <span class="pts-pill">2.00 pts</span>
+        </button>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Games (by weight)</div>
+        <button class="nav-btn" data-view="hex">
+          <span>Hex</span>
+          <span class="pts-pill">0.75</span>
+        </button>
+        <button class="nav-btn" data-view="capture_the_flag">
+          <span>Capture the Flag</span>
+          <span class="pts-pill">0.50</span>
+        </button>
+        <button class="nav-btn" data-view="connect_four">
+          <span>Connect Four</span>
+          <span class="pts-pill">0.25</span>
+        </button>
+        <button class="nav-btn" data-view="pig">
+          <span>Pig</span>
+          <span class="pts-pill">0.25</span>
+        </button>
+        <button class="nav-btn" data-view="dots_and_boxes">
+          <span>Dots &amp; Boxes</span>
+          <span class="pts-pill">0.25</span>
+        </button>
+      </div>
+      <div class="sidebar-meta">
+        Branch: <code>feature/heuristics</code><br />
+        Commit: <code>8b2b43f</code><br />
+        Algorithms: <code>0eb6a24</code> (all passing)
+      </div>
+    </aside>
+
+    <main class="main" id="content"></main>
+  </div>
+
+  <script>
+    const GAMES = {
+      hex: {
+        name: "Hex",
+        points: 0.75,
+        entryPoint: "heuristic",
+        provisional: "heuristic",
+        recommended: "two_distance",
+        paperSummary: "Anshelevich (2002) H1 shortest path & H2 effective resistance; Liu et al. (2025) / Van Rijswijck (2000, 2002) H3 Queenbee two-distance.",
+        takeaway: "two_distance (H3) dominates every single configuration: 40-0 in the 5x5 pilot, 50-10 on randomized 5x5 openings, and 44-16 on rectangular 4x5 boards — while running 2.2x faster than electrical_resistance. The current default heuristic (H1) finished last everywhere.",
+        takeawayTone: "win",
+        candidates: ["two_distance", "electrical_resistance", "heuristic"],
+        suites: [
+          {
+            id: "ext_5x5",
+            label: "Extended 5x5 Openings (d=2, 30g/pair)",
+            rows: [
+              { name: "two_distance", ret: 0.667, w: 50, d: 0, l: 10, medMs: 18.25, nodes: 149.0, vsDef: "+1.000 (20-0)", vsRnd: "+1.000 (20-0)" },
+              { name: "electrical_resistance", ret: 0.000, w: 30, d: 0, l: 30, medMs: 40.17, nodes: 166.9, vsDef: "+1.000 (20-0)", vsRnd: "+1.000 (20-0)" },
+              { name: "heuristic", ret: -0.667, w: 10, d: 0, l: 50, medMs: 10.20, nodes: 138.2, vsDef: "+1.000 (20-0)", vsRnd: "+0.900 (19-1)" }
+            ],
+            h2h: [
+              { a: "two_distance", b: "electrical_resistance", score: "+0.533 (23W-0D-7L)", winner: "a" },
+              { a: "two_distance", b: "heuristic", score: "+0.800 (27W-0D-3L)", winner: "a" },
+              { a: "electrical_resistance", b: "heuristic", score: "+0.533 (23W-0D-7L)", winner: "a" }
+            ]
+          },
+          {
+            id: "ext_4x5",
+            label: "Extended 4x5 Rect (d=2, 30g/pair)",
+            rows: [
+              { name: "two_distance", ret: 0.467, w: 44, d: 0, l: 16, medMs: 8.06, nodes: 92.7, vsDef: "—", vsRnd: "—" },
+              { name: "electrical_resistance", ret: 0.133, w: 34, d: 0, l: 26, medMs: 18.62, nodes: 102.3, vsDef: "—", vsRnd: "—" },
+              { name: "heuristic", ret: -0.600, w: 12, d: 0, l: 48, medMs: 5.44, nodes: 92.0, vsDef: "—", vsRnd: "—" }
+            ],
+            h2h: [
+              { a: "two_distance", b: "electrical_resistance", score: "+0.333 (20W-0D-10L)", winner: "a" },
+              { a: "two_distance", b: "heuristic", score: "+0.600 (24W-0D-6L)", winner: "a" },
+              { a: "electrical_resistance", b: "heuristic", score: "+0.600 (24W-0D-6L)", winner: "a" }
+            ]
+          },
+          {
+            id: "pilot",
+            label: "Pilot 5x5 TOMLs (d=2, 20g/pair)",
+            rows: [
+              { name: "two_distance", ret: 1.000, w: 40, d: 0, l: 0, medMs: 22.22, nodes: 214.6, vsDef: "+1.000 (20-0)", vsRnd: "+1.000 (20-0)" },
+              { name: "electrical_resistance", ret: 0.000, w: 20, d: 0, l: 20, medMs: 47.68, nodes: 231.8, vsDef: "+1.000 (20-0)", vsRnd: "+1.000 (20-0)" },
+              { name: "heuristic", ret: -1.000, w: 0, d: 0, l: 40, medMs: 14.11, nodes: 198.3, vsDef: "+1.000 (20-0)", vsRnd: "+0.900 (19-1)" }
+            ],
+            h2h: [
+              { a: "two_distance", b: "electrical_resistance", score: "+1.000 (20W-0D-0L)", winner: "a" },
+              { a: "two_distance", b: "heuristic", score: "+1.000 (20W-0D-0L)", winner: "a" },
+              { a: "electrical_resistance", b: "heuristic", score: "+1.000 (20W-0D-0L)", winner: "a" }
+            ]
+          }
+        ]
+      },
+      capture_the_flag: {
+        name: "Capture the Flag",
+        points: 0.50,
+        entryPoint: "heuristic",
+        provisional: "route_progress",
+        recommended: "route_progress",
+        paperSummary: "Costa et al. (2013) F1 route progress; Jaderberg et al. (2019) F2 possession potential & F3 carrier interception.",
+        takeaway: "carrier_interception (F3) is definitively eliminated (only 11W-9D vs Default and 13W-7D vs Random on 5x7 obstacles). Both route_progress (F1) and flag_possession (F2) go 20W-0L vs Default and Random on 5x7; F1 won the only decisive Expectiminimax tie-breaker (1W-39D-0L) and avoids F2's flat plateau when both flags are carried, while F2 edged MCTS-Chance (2W-17D-1L) and closed slightly faster vs Random.",
+        takeawayTone: "warn",
+        candidates: ["route_progress", "flag_possession", "carrier_interception"],
+        suites: [
+          {
+            id: "tb_5x7_obs",
+            label: "Tie-Breaker 5x7 Obstacles (EM d=1, sl=1 & baselines)",
+            rows: [
+              { name: "route_progress", ret: 0.0125, w: 1, d: 79, l: 0, medMs: 2.29, nodes: 75.0, vsDef: "+1.000 (20-0-0)", vsRnd: "+1.000 (20-0-0)" },
+              { name: "flag_possession", ret: -0.0125, w: 0, d: 79, l: 1, medMs: 2.57, nodes: 75.0, vsDef: "+1.000 (20-0-0)", vsRnd: "+1.000 (20-0-0)" },
+              { name: "carrier_interception", ret: 0.000, w: 0, d: 80, l: 0, medMs: 2.42, nodes: 75.0, vsDef: "+0.550 (11-9-0)", vsRnd: "+0.650 (13-7-0)" }
+            ],
+            h2h: [
+              { a: "route_progress", b: "flag_possession", score: "+0.025 (1W-39D-0L)", winner: "a" },
+              { a: "route_progress", b: "carrier_interception", score: "+0.000 (0W-40D-0L)", winner: "draw" },
+              { a: "flag_possession", b: "carrier_interception", score: "+0.000 (0W-40D-0L)", winner: "draw" }
+            ]
+          },
+          {
+            id: "tb_mcts",
+            label: "Tie-Breaker 3x5 MCTS-Chance (40 sims, d=6, 20g)",
+            rows: [
+              { name: "flag_possession", ret: 0.050, w: 2, d: 17, l: 1, medMs: 2.57, nodes: 40.0, vsDef: "+1.000 (20-0-0)*", vsRnd: "+0.900 (18-2-0)*" },
+              { name: "route_progress", ret: -0.050, w: 1, d: 17, l: 2, medMs: 2.29, nodes: 40.0, vsDef: "+1.000 (20-0-0)*", vsRnd: "+0.900 (18-2-0)*" }
+            ],
+            h2h: [
+              { a: "flag_possession", b: "route_progress", score: "+0.050 (2W-17D-1L)", winner: "a" }
+            ]
+          },
+          {
+            id: "pilot",
+            label: "Pilot 3x5 TOMLs (EM d=1, 20g/pair)",
+            rows: [
+              { name: "route_progress", ret: 0.000, w: 0, d: 40, l: 0, medMs: 2.29, nodes: 75.0, vsDef: "+1.000 (20-0-0)", vsRnd: "+0.900 (18-2-0)" },
+              { name: "flag_possession", ret: 0.000, w: 0, d: 40, l: 0, medMs: 2.57, nodes: 75.0, vsDef: "+1.000 (20-0-0)", vsRnd: "+0.900 (18-2-0)" },
+              { name: "carrier_interception", ret: 0.000, w: 0, d: 40, l: 0, medMs: 2.42, nodes: 75.0, vsDef: "+0.400 (8-12-0)", vsRnd: "+0.450 (9-11-0)" }
+            ],
+            h2h: [
+              { a: "route_progress", b: "flag_possession", score: "+0.000 (0W-20D-0L)", winner: "draw" },
+              { a: "route_progress", b: "carrier_interception", score: "+0.000 (0W-20D-0L)", winner: "draw" },
+              { a: "flag_possession", b: "carrier_interception", score: "+0.000 (0W-20D-0L)", winner: "draw" }
+            ]
+          },
+          {
+            id: "ext_ab2",
+            label: "Extended 3x5 (AB d=2, sl=1 & sl=2)",
+            rows: [
+              { name: "route_progress", ret: 0.000, w: 0, d: 120, l: 0, medMs: 1.00, nodes: 37.5, vsDef: "—", vsRnd: "—" },
+              { name: "flag_possession", ret: 0.000, w: 0, d: 120, l: 0, medMs: 1.01, nodes: 37.5, vsDef: "—", vsRnd: "—" },
+              { name: "carrier_interception", ret: 0.000, w: 0, d: 120, l: 0, medMs: 1.02, nodes: 37.5, vsDef: "—", vsRnd: "—" }
+            ],
+            h2h: [
+              { a: "route_progress", b: "flag_possession", score: "+0.000 (0W-60D-0L)", winner: "draw" },
+              { a: "route_progress", b: "carrier_interception", score: "+0.000 (0W-60D-0L)", winner: "draw" },
+              { a: "flag_possession", b: "carrier_interception", score: "+0.000 (0W-60D-0L)", winner: "draw" }
+            ]
+          }
+        ]
+      },
+      connect_four: {
+        name: "Connect Four",
+        points: 0.25,
+        entryPoint: "line_score",
+        provisional: "line_score",
+        recommended: "positional_score",
+        paperSummary: "Kang et al. (2019) C1 line-pattern & C2 positional weights; Zuckerman et al. (2007) C3 tactical threat availability.",
+        takeaway: "In the deterministic pilot, all pairs split 10-10. Across 20 randomized 2-ply openings, positional_score (C2) clearly wins (+0.375, 50W-10D-20L), beating line_score 28-8 and tactical_threat_score 22-12 while being the fastest.",
+        takeawayTone: "win",
+        candidates: ["positional_score", "tactical_threat_score", "line_score"],
+        suites: [
+          {
+            id: "ext_openings",
+            label: "Extended 20 Openings (AB d=4, 40g/pair)",
+            rows: [
+              { name: "positional_score", ret: 0.375, w: 50, d: 10, l: 20, medMs: 22.87, nodes: 440.7, vsDef: "+1.000 (20-0)", vsRnd: "+1.000 (20-0)" },
+              { name: "tactical_threat_score", ret: -0.138, w: 29, d: 11, l: 40, medMs: 25.88, nodes: 410.8, vsDef: "+1.000 (20-0)", vsRnd: "+1.000 (20-0)" },
+              { name: "line_score", ret: -0.237, w: 26, d: 9, l: 45, medMs: 22.99, nodes: 418.5, vsDef: "+1.000 (20-0)", vsRnd: "+1.000 (20-0)" }
+            ],
+            h2h: [
+              { a: "positional_score", b: "line_score", score: "+0.500 (28W-4D-8L)", winner: "a" },
+              { a: "positional_score", b: "tactical_threat_score", score: "+0.250 (22W-6D-12L)", winner: "a" },
+              { a: "line_score", b: "tactical_threat_score", score: "+0.025 (18W-5D-17L)", winner: "a" }
+            ]
+          },
+          {
+            id: "pilot",
+            label: "Pilot Empty Board (AB d=4, 20g/pair)",
+            rows: [
+              { name: "positional_score", ret: 0.000, w: 20, d: 0, l: 20, medMs: 22.43, nodes: 411.3, vsDef: "+1.000 (20-0)", vsRnd: "+1.000 (20-0)" },
+              { name: "line_score", ret: 0.000, w: 20, d: 0, l: 20, medMs: 23.79, nodes: 459.1, vsDef: "+1.000 (20-0)", vsRnd: "+1.000 (20-0)" },
+              { name: "tactical_threat_score", ret: 0.000, w: 20, d: 0, l: 20, medMs: 30.89, nodes: 442.0, vsDef: "+1.000 (20-0)", vsRnd: "+1.000 (20-0)" }
+            ],
+            h2h: [
+              { a: "positional_score", b: "line_score", score: "+0.000 (10W-0D-10L)", winner: "draw" },
+              { a: "positional_score", b: "tactical_threat_score", score: "+0.000 (10W-0D-10L)", winner: "draw" },
+              { a: "line_score", b: "tactical_threat_score", score: "+0.000 (10W-0D-10L)", winner: "draw" }
+            ]
+          }
+        ]
+      },
+      pig: {
+        name: "Pig",
+        points: 0.25,
+        entryPoint: "progress",
+        provisional: "progress",
+        recommended: "win_probability",
+        paperSummary: "Neller & Presser (2004) P1 exact DP win probability; Neller & Presser (2010) P2 fixed hold-at-20 & P3 adaptive Keep Pace/End Race.",
+        takeaway: "At standard winscore=100 (100g/pair), win_probability (P1) decisively outperforms both progress (67-33) and fixed_hold (55-45) at identical per-move latency (~0.58 ms after a 1.1s cached table build). Consider falling back to P3 only if winscore > 120.",
+        takeawayTone: "win",
+        candidates: ["win_probability", "fixed_hold", "progress"],
+        suites: [
+          {
+            id: "ext_w100",
+            label: "Extended winscore=100 (EM d=3, 100g/pair)",
+            rows: [
+              { name: "win_probability", ret: 0.220, w: 122, d: 0, l: 78, medMs: 0.58, nodes: 70.4, vsDef: "+0.800 (18-2)*", vsRnd: "+0.800 (18-2)*" },
+              { name: "fixed_hold", ret: 0.010, w: 101, d: 0, l: 99, medMs: 0.56, nodes: 70.7, vsDef: "+0.500 (15-5)*", vsRnd: "+0.800 (18-2)*" },
+              { name: "progress", ret: -0.230, w: 77, d: 0, l: 123, medMs: 0.57, nodes: 71.0, vsDef: "+0.900 (19-1)*", vsRnd: "+0.800 (18-2)*" }
+            ],
+            h2h: [
+              { a: "win_probability", b: "progress", score: "+0.340 (67W-0D-33L)", winner: "a" },
+              { a: "win_probability", b: "fixed_hold", score: "+0.100 (55W-0D-45L)", winner: "a" },
+              { a: "fixed_hold", b: "progress", score: "+0.120 (56W-0D-44L)", winner: "a" }
+            ]
+          },
+          {
+            id: "ext_w30",
+            label: "Extended winscore=30 (EM d=3, 200g/pair)",
+            rows: [
+              { name: "win_probability", ret: 0.020, w: 204, d: 0, l: 196, medMs: 0.30, nodes: 66.3, vsDef: "+0.800 (18-2)", vsRnd: "+0.800 (18-2)" },
+              { name: "progress", ret: 0.000, w: 200, d: 0, l: 200, medMs: 0.31, nodes: 66.5, vsDef: "+0.900 (19-1)", vsRnd: "+0.800 (18-2)" },
+              { name: "fixed_hold", ret: -0.020, w: 196, d: 0, l: 204, medMs: 0.30, nodes: 66.3, vsDef: "+0.500 (15-5)", vsRnd: "+0.800 (18-2)" }
+            ],
+            h2h: [
+              { a: "win_probability", b: "progress", score: "+0.040 (104W-0D-96L)", winner: "a" },
+              { a: "win_probability", b: "fixed_hold", score: "+0.000 (100W-0D-100L)", winner: "draw" },
+              { a: "progress", b: "fixed_hold", score: "+0.040 (104W-0D-96L)", winner: "a" }
+            ]
+          }
+        ]
+      },
+      dots_and_boxes: {
+        name: "Dots & Boxes",
+        points: 0.25,
+        entryPoint: "heuristic",
+        provisional: "heuristic",
+        recommended: "chain_control",
+        paperSummary: "Barker & Korf (2012) D1 capturable boxes & D2 chain control/handouts; Allcock (2021) D3 Theorem 4.1 closed-form endgame value.",
+        takeaway: "chain_control (D2) crushes both alternatives on 3x3 (54W-6L, +0.800: 28-2 vs heuristic and 26-4 vs endgame_value) AND runs faster (5.8 ms vs 8.2/14.1 ms) thanks to better pruning. Unlike D3, D2 evaluates both opened and unopened chains.",
+        takeawayTone: "win",
+        candidates: ["chain_control", "endgame_value", "heuristic"],
+        suites: [
+          {
+            id: "ext_3x3",
+            label: "Extended 3x3 Openings (AB d=3, 30g/pair)",
+            rows: [
+              { name: "chain_control", ret: 0.800, w: 54, d: 0, l: 6, medMs: 5.81, nodes: 291.0, vsDef: "+0.650 (14-5-1)*", vsRnd: "+0.800 (16-4-0)*" },
+              { name: "endgame_value", ret: -0.333, w: 20, d: 0, l: 40, medMs: 14.14, nodes: 367.5, vsDef: "+0.750 (15-5-0)*", vsRnd: "+0.900 (18-2-0)*" },
+              { name: "heuristic", ret: -0.467, w: 16, d: 0, l: 44, medMs: 8.17, nodes: 378.1, vsDef: "+0.600 (13-6-1)*", vsRnd: "+0.850 (17-3-0)*" }
+            ],
+            h2h: [
+              { a: "chain_control", b: "heuristic", score: "+0.867 (28W-0D-2L)", winner: "a" },
+              { a: "chain_control", b: "endgame_value", score: "+0.733 (26W-0D-4L)", winner: "a" },
+              { a: "endgame_value", b: "heuristic", score: "+0.067 (16W-0D-14L)", winner: "a" }
+            ]
+          },
+          {
+            id: "pilot_2x2",
+            label: "Pilot 2x2 TOMLs (EM d=3, 20g/pair)",
+            rows: [
+              { name: "chain_control", ret: 0.075, w: 19, d: 5, l: 16, medMs: 9.86, nodes: 402.8, vsDef: "+0.650 (14-5-1)", vsRnd: "+0.800 (16-4-0)" },
+              { name: "heuristic", ret: -0.025, w: 17, d: 5, l: 18, medMs: 6.65, nodes: 415.8, vsDef: "+0.600 (13-6-1)", vsRnd: "+0.850 (17-3-0)" },
+              { name: "endgame_value", ret: -0.050, w: 16, d: 6, l: 18, medMs: 11.19, nodes: 434.6, vsDef: "+0.750 (15-5-0)", vsRnd: "+0.900 (18-2-0)" }
+            ],
+            h2h: [
+              { a: "chain_control", b: "endgame_value", score: "+0.150 (10W-3D-7L)", winner: "a" },
+              { a: "chain_control", b: "heuristic", score: "+0.000 (9W-2D-9L)", winner: "draw" },
+              { a: "endgame_value", b: "heuristic", score: "+0.050 (9W-3D-8L)", winner: "a" }
+            ]
+          }
+        ]
+      }
+    };
+
+    const picks = {
+      hex: "two_distance",
+      capture_the_flag: "route_progress",
+      connect_four: "positional_score",
+      pig: "win_probability",
+      dots_and_boxes: "chain_control"
+    };
+
+    const activeSuite = {};
+    for (const [k, g] of Object.entries(GAMES)) activeSuite[k] = g.suites[0].id;
+    let currentView = "overview";
+
+    function fmtRet(v) {
+      return (v >= 0 ? "+" : "") + v.toFixed(3);
+    }
+
+    function retBadge(v) {
+      if (v > 0.15) return `<span class="badge badge-win">${fmtRet(v)}</span>`;
+      if (v < -0.15) return `<span class="badge badge-loss">${fmtRet(v)}</span>`;
+      return `<span class="badge badge-warn">${fmtRet(v)}</span>`;
+    }
+
+    function renderOverview() {
+      const summaryRows = Object.entries(GAMES).map(([key, g]) => {
+        const best = g.suites[0].rows[0];
+        const changed = g.provisional !== picks[key];
+        return `
+          <tr>
+            <td><strong>${g.name}</strong></td>
+            <td class="num">${g.points.toFixed(2)}</td>
+            <td><code>${g.entryPoint}</code></td>
+            <td><code>${g.provisional}</code></td>
+            <td>
+              <span class="badge ${changed ? "badge-win" : "badge-info"}">${picks[key]}</span>
+            </td>
+            <td class="num">${retBadge(best.ret)}</td>
+            <td class="num">${best.medMs.toFixed(2)} ms</td>
+            <td><button class="pick-btn" data-jump="${key}">Inspect →</button></td>
+          </tr>`;
+      }).join("");
+
+      const pickCards = Object.entries(GAMES).map(([key, g]) => `
+        <div class="h2h-box">
+          <div class="h2h-title">${g.name} (${g.points.toFixed(2)} pts · entry: <code>${g.entryPoint}</code>)</div>
+          <div class="pick-row">
+            ${g.candidates.map(c => `
+              <button class="pick-btn ${picks[key] === c ? "selected" : ""}" data-pick-game="${key}" data-pick-cand="${c}">
+                ${c}${c === g.recommended ? " ★" : ""}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+
+      return `
+        <div class="header-row">
+          <div>
+            <h2>Heuristic Benchmark Overview</h2>
+            <p class="subtitle">Pilot (90 TOMLs, 900g) + Extended Multi-Opening (48 jobs, 1,230g) + CTF Tie-Breaker (32 jobs, 500g)</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-label">Total Games</div>
+            <div class="kpi-value">2,630</div>
+            <div class="kpi-sub">900 pilot + 1,230 ext + 500 CTF TB</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Candidates Tested</div>
+            <div class="kpi-value">15</div>
+            <div class="kpi-sub">3 per game + Default &amp; Random</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Upgrades Found</div>
+            <div class="kpi-value" style="color:var(--green)">4 / 5</div>
+            <div class="kpi-sub">Hex, DaB, C4, Pig beat defaults</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-label">Highest-Impact Win</div>
+            <div class="kpi-value" style="color:var(--blue)">Hex H3</div>
+            <div class="kpi-sub">0.75 pts · 40–0 pilot / 50–10 ext</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Cross-Game Comparison</h3>
+            <span class="badge badge-purple">★ = benchmark winner</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Game</th>
+                  <th class="num">Pts</th>
+                  <th>Grading Entry</th>
+                  <th>Provisional</th>
+                  <th>Selected</th>
+                  <th class="num">Top Return</th>
+                  <th class="num">Median Latency</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>${summaryRows}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Interactive Selection Pad</h3>
+            <span class="subtitle" style="margin:0">Click a candidate per game to compare choices</span>
+          </div>
+          <div class="h2h-grid">${pickCards}</div>
+        </div>
+      `;
+    }
+
+    function renderGame(key) {
+      const g = GAMES[key];
+      const suite = g.suites.find(s => s.id === activeSuite[key]) || g.suites[0];
+      const maxMs = Math.max(...suite.rows.map(r => r.medMs), 0.1);
+
+      const tabs = g.suites.map(s => `
+        <button class="suite-tab ${s.id === suite.id ? "active" : ""}" data-suite="${s.id}">${s.label}</button>
+      `).join("");
+
+      const rowsHtml = suite.rows.map(r => `
+        <tr>
+          <td>
+            <code>${r.name}</code>
+            ${r.name === g.recommended ? ' <span class="badge badge-win">★ Best</span>' : ""}
+            ${r.name === g.provisional ? ' <span class="badge badge-info">Current</span>' : ""}
+          </td>
+          <td class="num">${retBadge(r.ret)}</td>
+          <td class="num">${r.w}W–${r.d}D–${r.l}L</td>
+          <td class="num">${r.vsDef}</td>
+          <td class="num">${r.vsRnd}</td>
+          <td class="num">${r.medMs.toFixed(2)} ms</td>
+          <td class="num">${r.nodes.toFixed(1)}</td>
+        </tr>
+      `).join("");
+
+      const returnBars = suite.rows.map(r => {
+        const pct = Math.max(4, ((r.ret + 1) / 2) * 100);
+        const color = r.ret > 0.1 ? "var(--green)" : r.ret < -0.1 ? "var(--rose)" : "var(--amber)";
+        return `
+          <div class="bar-row">
+            <div class="bar-label">${r.name}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${color}"></div></div>
+            <div class="bar-val">${fmtRet(r.ret)}</div>
+          </div>`;
+      }).join("");
+
+      const speedBars = suite.rows.map(r => {
+        const pct = Math.max(6, (r.medMs / maxMs) * 100);
+        return `
+          <div class="bar-row">
+            <div class="bar-label">${r.name}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:var(--blue)"></div></div>
+            <div class="bar-val">${r.medMs.toFixed(2)} ms</div>
+          </div>`;
+      }).join("");
+
+      const h2hHtml = suite.h2h.map(m => `
+        <div class="h2h-box">
+          <div class="h2h-title">${m.a} vs ${m.b}</div>
+          <div class="h2h-score" style="color:${m.winner === "draw" ? "var(--amber)" : "var(--green)"}">${m.score}</div>
+        </div>
+      `).join("");
+
+      return `
+        <div class="header-row">
+          <div>
+            <h2>${g.name} <span class="badge badge-purple">${g.points.toFixed(2)} pts</span></h2>
+            <p class="subtitle">${g.paperSummary}</p>
+          </div>
+          <div class="suite-tabs">${tabs}</div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>${suite.label}</h3>
+            <span class="subtitle" style="margin:0">Grading entry: <code>${g.entryPoint}</code></span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Candidate</th>
+                  <th class="num">Mean Return</th>
+                  <th class="num">Pairwise W-D-L</th>
+                  <th class="num">vs Default</th>
+                  <th class="num">vs Random</th>
+                  <th class="num">Median ms</th>
+                  <th class="num">Nodes / Move</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+          <div class="callout ${g.takeawayTone === "warn" ? "warn" : ""}">
+            <strong>Takeaway:</strong> ${g.takeaway}
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header"><h3>Relative Return Scale (-1 → +1)</h3></div>
+            ${returnBars}
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Median Decision Latency</h3></div>
+            ${speedBars}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Head-to-Head Matchups (Swapped Seats)</h3></div>
+          <div class="h2h-grid">${h2hHtml}</div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const root = document.getElementById("content");
+      root.innerHTML = currentView === "overview" ? renderOverview() : renderGame(currentView);
+
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.view === currentView);
+      });
+
+      root.querySelectorAll("[data-suite]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          activeSuite[currentView] = btn.dataset.suite;
+          render();
+        });
+      });
+
+      root.querySelectorAll("[data-jump]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          currentView = btn.dataset.jump;
+          render();
+        });
+      });
+
+      root.querySelectorAll("[data-pick-game]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          picks[btn.dataset.pickGame] = btn.dataset.pickCand;
+          render();
+        });
+      });
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentView = btn.dataset.view;
+        render();
+      });
+    });
+
+    render();
+  </script>
+</body>
+</html>
