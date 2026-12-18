@@ -1,0 +1,11 @@
+# Benchmark: player 0 = tactical_threat_score; player 1 = default.
+game = "connect_four"
+episodes = 10
+
+[game_args]
+rows = 6
+columns = 7
+
+[agents]
+0 = { key = "alpha-beta", depth_limit = 4, seed = 33, utility = "tactical_threat_score" }
+1 = { key = "alpha-beta", depth_limit = 4, seed = 44 }

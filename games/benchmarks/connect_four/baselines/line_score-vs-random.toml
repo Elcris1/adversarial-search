@@ -1,0 +1,11 @@
+# Benchmark: player 0 = line_score; player 1 = random.
+game = "connect_four"
+episodes = 10
+
+[game_args]
+rows = 6
+columns = 7
+
+[agents]
+0 = { key = "alpha-beta", depth_limit = 4, seed = 11, utility = "line_score" }
+1 = { key = "random", seed = 55 }

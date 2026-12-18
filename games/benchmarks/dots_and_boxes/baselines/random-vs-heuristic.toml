@@ -1,0 +1,11 @@
+# Benchmark: player 0 = random; player 1 = heuristic.
+game = "dots_and_boxes"
+episodes = 10
+
+[game_args]
+num_rows = 2
+num_cols = 2
+
+[agents]
+0 = { key = "random", seed = 55 }
+1 = { key = "expectiminimax", depth_limit = 3, seed = 11, utility = "heuristic" }

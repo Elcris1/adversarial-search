@@ -1,0 +1,10 @@
+# Benchmark: player 0 = default; player 1 = fixed_hold.
+game = "pig"
+episodes = 10
+
+[game_args]
+winscore = 30
+
+[agents]
+0 = { key = "expectiminimax", depth_limit = 3, seed = 44 }
+1 = { key = "expectiminimax", depth_limit = 3, seed = 22, utility = "fixed_hold" }

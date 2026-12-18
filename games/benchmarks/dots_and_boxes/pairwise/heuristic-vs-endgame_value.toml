@@ -1,0 +1,11 @@
+# Benchmark: player 0 = heuristic; player 1 = endgame_value.
+game = "dots_and_boxes"
+episodes = 10
+
+[game_args]
+num_rows = 2
+num_cols = 2
+
+[agents]
+0 = { key = "expectiminimax", depth_limit = 3, seed = 11, utility = "heuristic" }
+1 = { key = "expectiminimax", depth_limit = 3, seed = 33, utility = "endgame_value" }

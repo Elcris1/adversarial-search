@@ -1,0 +1,12 @@
+# Benchmark: player 0 = carrier_interception; player 1 = random.
+game = "capture_the_flag"
+episodes = 10
+
+[game_args]
+grid = "a...b\n.....\n....."
+score_limit = 2
+horizon = 50
+
+[agents]
+0 = { key = "expectiminimax", depth_limit = 1, seed = 33, utility = "carrier_interception" }
+1 = { key = "random", seed = 55 }

@@ -1327,6 +1327,41 @@
         </div>
       </div>
 
+      <div class="card">
+        <h3 data-i18n="m6.ch.h">Chance-Aware MCTS (Checking for Chance Nodes)</h3>
+        <p data-i18n="m6.ch.p">When a game includes random events (dice, shuffled cards), the tree policy checks <code>is_chance_node()</code> at every step. At a <strong>Chance Node</strong> (node <strong>D</strong> below), UCB1 is skipped: instead we sample an outcome by its probability <code>p</code>, descending if it already exists or expanding it on the spot if it is new.</p>
+
+        <div class="grid-2" style="margin-bottom:14px;">
+          <div style="background:#0d1326;border:1px solid var(--border-soft);border-left:3px solid var(--max);border-radius:10px;padding:10px 14px;">
+            <span class="badge max" data-i18n="m6.ch.b1">is_chance_node() == False (Decision)</span>
+            <p style="margin-top:6px;font-size:0.84rem;" data-i18n="m6.ch.d1">If untried actions remain → <strong>Expand</strong> one untried action. Otherwise → <strong>Select</strong> best child using <strong>UCB1</strong>.</p>
+          </div>
+          <div style="background:#0d1326;border:1px solid var(--border-soft);border-left:3px solid var(--chance);border-radius:10px;padding:10px 14px;">
+            <span class="badge chance" data-i18n="m6.ch.b2">is_chance_node() == True (Chance)</span>
+            <p style="margin-top:6px;font-size:0.84rem;" data-i18n="m6.ch.d2">Sample outcome <code>r ~ P(outcomes)</code>. If <code>r</code> is already in <code>children</code> → <strong>Descend</strong> to it. Otherwise → <strong>Expand</strong> <code>(r, new_node)</code> and rollout.</p>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <span data-i18n="m6.ch.plbl">Chance node D: P(Favorable F)</span>
+          <input type="range" id="mcts-ch-p" min="0.1" max="0.9" step="0.05" value="0.7" oninput="mctsChanceUpdateP()" />
+          <span class="mono-val" id="mcts-ch-p-val" style="color:var(--chance)">0.70 / 0.30</span>
+        </div>
+
+        <div class="controls">
+          <button class="btn primary sm" onclick="mctsChanceRunOne()" data-i18n="m6.b1">+1 Iteration</button>
+          <button class="btn sm" onclick="mctsChanceRunMany(10)" data-i18n="m6.b10">+10 Iterations</button>
+          <button class="btn sm" onclick="mctsChanceRunMany(50)" data-i18n="m6.b50">+50 Iterations</button>
+          <button class="btn sm" onclick="mctsChanceReset()" data-i18n="m6.brst">↺ Reset Tree</button>
+          <span class="badge chance" id="mcts-ch-iter-badge">Iterations: 0</span>
+        </div>
+
+        <div class="viz-stage">
+          <svg id="mcts-chance-svg" viewBox="0 0 700 330" width="700" height="330"></svg>
+        </div>
+        <div class="narration-bar" id="mcts-chance-narration">Click <strong>+1 Iteration</strong> to watch Chance-Aware MCTS check <code>is_chance_node()</code> at each step!</div>
+      </div>
+
       <div class="module-footer">
         <button class="btn" onclick="goMod('mod-5')" data-i18n="m6.prev">← Expectiminimax</button>
         <button class="btn primary" onclick="goMod('mod-7')" data-i18n="m6.next">Next: Comparison &amp; Quiz →</button>
@@ -1613,6 +1648,13 @@ const ES_DOM = {
   'm6.bs48': '📘 Cargar pasos exactos Diap. 48',
   'm6.brst': '↺ Reiniciar árbol',
   'm6.note': '<strong>¿Qué acción elegimos cuando se acaba el tiempo?</strong> Elige el <strong>hijo más visitado</strong> de la raíz (no solo el de mayor media bruta, que podría ser suerte de 1 visita). Como UCB1 concentra visitas en buenas jugadas, el más visitado combina buen retorno y baja incertidumbre.',
+  'm6.ch.h': 'MCTS Consciente del Azar (Comprobando Chance Nodes)',
+  'm6.ch.p': 'Cuando un juego tiene eventos aleatorios (dados, cartas), la política del árbol comprueba <code>is_chance_node()</code> en cada paso. En un <strong>Nodo de Azar</strong> (nodo <strong>D</strong> abajo), no se usa UCB1: se muestrea un resultado según su probabilidad <code>p</code>, descendiendo si ya existe o expandiéndolo en el acto si es nuevo.',
+  'm6.ch.b1': 'is_chance_node() == False (Decisión)',
+  'm6.ch.d1': 'Si quedan acciones sin probar → <strong>Expande</strong> una acción. Si no → <strong>Selecciona</strong> el mejor hijo con <strong>UCB1</strong>.',
+  'm6.ch.b2': 'is_chance_node() == True (Azar)',
+  'm6.ch.d2': 'Muestrea <code>r ~ P(resultados)</code>. Si <code>r</code> ya está en <code>children</code> → <strong>Desciende</strong> a él. Si no → <strong>Expande</strong> <code>(r, nuevo_nodo)</code> y haz rollout.',
+  'm6.ch.plbl': 'Nodo de azar D: P(Favorable F)',
   'm6.prev': '← Expectiminimax',
   'm6.next': 'Siguiente: Comparativa y Test →',
 
@@ -1681,6 +1723,8 @@ function setLang(lang) {
   setScaleMode(currentScaleMode);
   if (mctsIters === 0) mctsLastMsg = L('Click <strong>+1 Iteration</strong> or <strong>Load Slide 48 Exact Steps</strong> to watch MCTS run!', 'Haz clic en <strong>+1 Iteración</strong> o <strong>Cargar pasos exactos Diap. 48</strong> para ver MCTS en acción.');
   mctsRender();
+  if (mctsChIters === 0) mctsChLastMsg = L('Click <strong>+1 Iteration</strong> to watch Chance-Aware MCTS check <code>is_chance_node()</code> at each step!', 'Haz clic en <strong>+1 Iteración</strong> para ver cómo MCTS Consciente del Azar comprueba <code>is_chance_node()</code> en cada paso.');
+  mctsChanceRender();
   renderQuiz();
 }
 
@@ -2885,6 +2929,190 @@ function mctsRender() {
 }
 
 /* =========================================================
+   MODULE 6B: CHANCE-AWARE MCTS
+   ========================================================= */
+const mctsChanceTemplate = () => ({
+  A: { id: 'A', parent: null, children: ['B', 'D'], total: 0, visits: 0, x: 350, y: 46, expanded: true, isChance: false },
+  B: { id: 'B', parent: 'A', children: ['C', 'E'], total: 0, visits: 0, x: 200, y: 155, expanded: false, isChance: false, mean: 5.5, label: 'Safe' },
+  D: { id: 'D', parent: 'A', children: ['F', 'G'], total: 0, visits: 0, x: 500, y: 155, expanded: false, isChance: true, mean: 6.4, label: 'Dice' },
+  C: { id: 'C', parent: 'B', children: [], total: 0, visits: 0, x: 120, y: 268, expanded: false, isChance: false, mean: 5.8 },
+  E: { id: 'E', parent: 'B', children: [], total: 0, visits: 0, x: 280, y: 268, expanded: false, isChance: false, mean: 5.0 },
+  F: { id: 'F', parent: 'D', children: [], total: 0, visits: 0, x: 420, y: 268, expanded: false, isChance: false, mean: 8.5, outcome: 'F' },
+  G: { id: 'G', parent: 'D', children: [], total: 0, visits: 0, x: 580, y: 268, expanded: false, isChance: false, mean: 1.5, outcome: 'G' }
+});
+
+let mctsChNodes = mctsChanceTemplate();
+let mctsChIters = 0;
+let mctsChLastPath = [];
+let mctsChLastMsg = 'Click <strong>+1 Iteration</strong> to watch Chance-Aware MCTS check <code>is_chance_node()</code> at each step!';
+
+function mctsChanceUCB(nId) {
+  const n = mctsChNodes[nId];
+  if (!n.parent) return null;
+  const p = mctsChNodes[n.parent];
+  if (p.isChance) return null; // Chance nodes sample by probability, not UCB1
+  const c = Number(document.getElementById('mcts-c').value);
+  if (n.visits === 0) return Infinity;
+  const avg = n.total / n.visits;
+  const explore = c * Math.sqrt(Math.log(Math.max(1, p.visits)) / n.visits);
+  return avg + explore;
+}
+
+function mctsChanceUpdateP() {
+  const p = Number(document.getElementById('mcts-ch-p').value);
+  document.getElementById('mcts-ch-p-val').textContent = `${p.toFixed(2)} / ${(1 - p).toFixed(2)}`;
+  mctsChanceRender();
+}
+
+function mctsChanceRunOne() {
+  const pFav = Number(document.getElementById('mcts-ch-p').value);
+  let cur = 'A';
+  const path = ['A'];
+  const trace = [];
+
+  while (true) {
+    const node = mctsChNodes[cur];
+    if (node.children.length === 0) break;
+
+    if (node.isChance) {
+      // Chance node: sample outcome according to probabilities (F with pFav, G with 1 - pFav)
+      const roll = Math.random();
+      const sampledId = roll < pFav ? 'F' : 'G';
+      const probUsed = sampledId === 'F' ? pFav : (1 - pFav);
+      const child = mctsChNodes[sampledId];
+      if (!child.expanded) {
+        child.expanded = true;
+        path.push(sampledId);
+        cur = sampledId;
+        trace.push(L(
+          `${cur === sampledId ? 'D' : cur} (<strong>CHANCE</strong>) → sampled <code>${sampledId}</code> (p=${probUsed.toFixed(2)}) → not in tree → <strong>Expanded</strong>`,
+          `D (<strong>AZAR</strong>) → muestreado <code>${sampledId}</code> (p=${probUsed.toFixed(2)}) → no estaba → <strong>Expandido</strong>`
+        ));
+        break;
+      } else {
+        path.push(sampledId);
+        cur = sampledId;
+        trace.push(L(
+          `D (<strong>CHANCE</strong>) → sampled <code>${sampledId}</code> (p=${probUsed.toFixed(2)}) → already in tree → <strong>Descended</strong>`,
+          `D (<strong>AZAR</strong>) → muestreado <code>${sampledId}</code> (p=${probUsed.toFixed(2)}) → ya existía → <strong>Descendido</strong>`
+        ));
+      }
+    } else {
+      // Decision node: expand untried child or select via UCB1
+      const unexp = node.children.find(cid => !mctsChNodes[cid].expanded);
+      if (unexp) {
+        mctsChNodes[unexp].expanded = true;
+        path.push(unexp);
+        cur = unexp;
+        trace.push(L(
+          `${node.id} (Decision) → <strong>Expanded</strong> <code>${unexp}</code>`,
+          `${node.id} (Decisión) → <strong>Expandido</strong> <code>${unexp}</code>`
+        ));
+        break;
+      }
+      let bestC = node.children[0];
+      let bestScore = -Infinity;
+      for (const cid of node.children) {
+        const s = mctsChanceUCB(cid);
+        if (s > bestScore) { bestScore = s; bestC = cid; }
+      }
+      path.push(bestC);
+      cur = bestC;
+      trace.push(L(
+        `${node.id} (Decision) → UCB1 chose <code>${bestC}</code>`,
+        `${node.id} (Decisión) → UCB1 eligió <code>${bestC}</code>`
+      ));
+    }
+  }
+
+  // Simulation
+  const leaf = mctsChNodes[cur];
+  let baseMean = leaf.mean || 5;
+  if (cur === 'D') {
+    baseMean = pFav * mctsChNodes.F.mean + (1 - pFav) * mctsChNodes.G.mean;
+  }
+  const noise = (Math.random() - 0.5) * 2.5;
+  const reward = Math.max(1, Math.min(10, Math.round(baseMean + noise)));
+
+  // Backpropagation
+  for (const id of path) {
+    mctsChNodes[id].total += reward;
+    mctsChNodes[id].visits += 1;
+  }
+  mctsChIters++;
+  mctsChLastPath = path;
+  mctsChLastMsg = L(
+    `<strong>Iter ${mctsChIters}:</strong> ${trace.join(' → ')} → Rollout: <strong>${reward}</strong> → Backpropagated.`,
+    `<strong>Iter ${mctsChIters}:</strong> ${trace.join(' → ')} → Rollout: <strong>${reward}</strong> → Retropropagado.`
+  );
+  mctsChanceRender();
+}
+
+function mctsChanceRunMany(k) {
+  for (let i = 0; i < k; i++) mctsChanceRunOne();
+}
+
+function mctsChanceReset() {
+  mctsChNodes = mctsChanceTemplate();
+  mctsChIters = 0;
+  mctsChLastPath = [];
+  mctsChLastMsg = L(
+    'Tree reset. Click <strong>+1 Iteration</strong> to watch Chance-Aware MCTS check <code>is_chance_node()</code>!',
+    'Árbol reiniciado. ¡Pulsa <strong>+1 Iteración</strong> para ver la comprobación <code>is_chance_node()</code>!'
+  );
+  mctsChanceRender();
+}
+
+function mctsChanceRender() {
+  const pFav = Number(document.getElementById('mcts-ch-p').value);
+  document.getElementById('mcts-ch-p-val').textContent = `${pFav.toFixed(2)} / ${(1 - pFav).toFixed(2)}`;
+  document.getElementById('mcts-ch-iter-badge').textContent = `${L('Iterations', 'Iteraciones')}: ${mctsChIters}`;
+
+  const svg = document.getElementById('mcts-chance-svg');
+  let html = '';
+
+  // Draw edges
+  Object.values(mctsChNodes).forEach(n => {
+    if (!n.expanded || !n.parent) return;
+    const p = mctsChNodes[n.parent];
+    const onPath = mctsChLastPath.includes(n.id) && mctsChLastPath.includes(p.id);
+    const strokeCol = onPath ? (p.isChance ? '#fbbf24' : '#34d399') : '#334475';
+    html += `<line x1="${p.x}" y1="${p.y+24}" x2="${n.x}" y2="${n.y-24}" stroke="${strokeCol}" stroke-width="${onPath ? 3.2 : 1.8}" ${p.isChance ? 'stroke-dasharray="5,3"' : ''}/>`;
+    if (p.isChance) {
+      const prob = n.id === 'F' ? pFav : (1 - pFav);
+      const mx = (p.x + n.x) / 2 + (n.id === 'F' ? -18 : 18);
+      const my = (p.y + n.y) / 2;
+      html += `<text x="${mx}" y="${my}" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="700" font-family="monospace">p=${prob.toFixed(2)}</text>`;
+    }
+  });
+
+  // Draw expanded nodes
+  Object.values(mctsChNodes).forEach(n => {
+    if (!n.expanded) return;
+    const onPath = mctsChLastPath.includes(n.id);
+    const avg = n.visits > 0 ? (n.total / n.visits).toFixed(2) : '0';
+    const ucb = mctsChanceUCB(n.id);
+    const parentNode = n.parent ? mctsChNodes[n.parent] : null;
+    const stroke = n.isChance ? '#fbbf24' : (onPath ? '#34d399' : '#60a5fa');
+    const fill = n.isChance ? (onPath ? '#332811' : '#241d10') : (onPath ? '#162d38' : '#162244');
+
+    html += `<rect x="${n.x-62}" y="${n.y-24}" width="124" height="48" rx="${n.isChance ? 20 : 10}" fill="${fill}" stroke="${stroke}" stroke-width="${onPath ? 2.6 : 1.8}"/>`;
+    const titleTag = n.isChance ? 'D (CHANCE)' : n.id;
+    html += `<text x="${n.x}" y="${n.y-4}" text-anchor="middle" fill="${n.isChance ? '#fbbf24' : '#fff'}" font-size="12.5" font-weight="800" font-family="monospace">${titleTag}: ${avg}</text>`;
+    html += `<text x="${n.x}" y="${n.y+13}" text-anchor="middle" fill="#9eb0d8" font-size="10.5" font-family="monospace">(${n.total} / ${n.visits} ${L('visits', 'visitas')})</text>`;
+    if (ucb !== null) {
+      const ucbTxt = ucb === Infinity ? 'UCB: ∞' : `UCB: ${ucb.toFixed(2)}`;
+      html += `<text x="${n.x}" y="${n.y+38}" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="monospace" font-weight="700">${ucbTxt}</text>`;
+    } else if (parentNode && parentNode.isChance) {
+      html += `<text x="${n.x}" y="${n.y+38}" text-anchor="middle" fill="#9eb0d8" font-size="10" font-family="monospace">${L('Sampled (no UCB)', 'Muestreado (sin UCB)')}</text>`;
+    }
+  });
+
+  svg.innerHTML = html;
+  document.getElementById('mcts-chance-narration').innerHTML = mctsChLastMsg;
+}
+
+/* =========================================================
    MODULE 7: MASTERY QUIZ
    ========================================================= */
 const quizDataByLang = {
@@ -3080,6 +3308,7 @@ renderHorizon();
 renderExpecti();
 setScaleMode(0);
 mctsRender();
+mctsChanceRender();
 renderQuiz();
 try {
   const savedLang = localStorage.getItem('adv_search_lang');

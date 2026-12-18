@@ -1,0 +1,10 @@
+# Benchmark: player 0 = random; player 1 = win_probability.
+game = "pig"
+episodes = 10
+
+[game_args]
+winscore = 30
+
+[agents]
+0 = { key = "random", seed = 55 }
+1 = { key = "expectiminimax", depth_limit = 3, seed = 11, utility = "win_probability" }
