@@ -262,7 +262,7 @@ class MctsChanceAgent(MctsAgent):
 
         if self._cycle_found:
             return node
-        
+
         outcome = self.__get_outcome(node.state)
 
         new_node = self.get_or_create_node(node.state.apply_action(outcome))
