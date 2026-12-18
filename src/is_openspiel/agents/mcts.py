@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 import math
 
 from is_openspiel.agents import agent_registry
@@ -10,8 +10,10 @@ from is_openspiel.base.mcts import MctsAgentBase
 
 
 if TYPE_CHECKING:
+    from pathlib import Path
     from is_openspiel.base.mcts import MctsNode
     from is_openspiel.base.node import StateNode
+    from is_openspiel.base.proto import Game, UtilityFunction
 
 
 @agent_registry.register("mcts")
@@ -189,3 +191,80 @@ class MctsChanceAgent(MctsAgent):
     node's successor must be drawn from `state.chance_outcomes()` instead
     of chosen.
     """
+
+    @override
+    def __init__(  # noqa: PLR0913
+        self,
+        game: Game,
+        player_id: int,
+        num_simulations: int = 100,
+        exploration: float = math.sqrt(2),
+        *,
+        rollout_depth: int | None = None,
+        seed: int | None = None,
+        tree_path: str | Path | None = None,
+        utility: UtilityFunction | None = None,
+    ) -> None:
+        super().__init__(
+            game=game,
+            player_id=player_id,
+            num_simulations=num_simulations,
+            exploration=exploration,
+            rollout_depth=rollout_depth,
+            seed=seed,
+            tree_path=tree_path,
+            utility=utility,
+        )
+        self._pending_outcome: int | None = None
+
+
+    @override
+    def select(self, node: MctsNode) -> MctsNode:
+        self._selection_path = [node]
+        self._pending_outcome = None
+        while node.is_fully_expanded() and node.children and not node.is_terminal():
+            state = node.state
+            if state.is_chance_node():
+                result_action = self.rollout_policy(state)
+                existing_child = next((child for action, child in node.children if action == result_action), None)
+                if existing_child is None:
+                    self._pending_outcome = result_action
+                    break
+                elif existing_child in self._selection_path:
+                    break
+                else: 
+                    node = existing_child
+
+            else:
+                next_node = self.select_child(node)
+                if next_node in self._selection_path:
+                    break
+                node = next_node
+            self._selection_path.append(node)
+
+        return node
+
+    @override
+    def expand(self, node: MctsNode) -> MctsNode:
+        if not node.state.is_chance_node():
+           return super().expand(node)
+
+        outcome = self.__get_outcome(node.state)
+
+        new_node = self.get_or_create_node(node.state.apply_action(outcome))
+        node.children.append((outcome, new_node))
+        self._selection_path.append(new_node)
+        return new_node
+
+    def __get_outcome(self, state: StateNode):
+        if self._pending_outcome is not None:
+            outcome = self._pending_outcome
+            self._pending_outcome = None
+            return outcome
+
+        return self.rollout_policy(state)
+
+
+        
+
+    
