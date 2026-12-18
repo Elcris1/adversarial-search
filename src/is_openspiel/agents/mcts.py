@@ -77,9 +77,9 @@ class MctsAgent(MctsAgentBase):
             node already on the path.
         """
         self._selection_path = [node]
-        while not node.is_fully_expanded():
+        while node.is_fully_expanded() and node.children and not node.is_terminal():
             next_node = self.select_child(node)
-            if node in self._selection_path:
+            if next_node in self._selection_path:
                 break
             node = next_node
             self._selection_path.append(node)
@@ -154,7 +154,7 @@ class MctsAgent(MctsAgentBase):
         while self._selection_path:
             node = self._selection_path.pop()
             node.visit_count += 1
-            for player in range(self.game.num_players):
+            for player in range(self.game.num_players()):
                 node.total_returns[player] += returns[player]
 
 
@@ -175,7 +175,7 @@ class MctsAgent(MctsAgentBase):
         if child.visit_count == 0:
             return float("+inf")
 
-        exploitation = self.normalize_utility(child.value(parent.state.current_player))
+        exploitation = self.normalize_utility(child.value(parent.state.current_player()))
         exploration =  self.exploration * math.sqrt(math.log(parent.visit_count) / child.visit_count)
         return exploitation + exploration
 
